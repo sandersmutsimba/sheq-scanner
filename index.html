@@ -809,16 +809,24 @@
     }
   }
 
-  function computeNextLocalInductionId() {
-    let maxIssued = highestIssuedIdNum;
-    [...inductionHistory, ...pendingInductions].forEach(rec => {
-      const n = parseIndNumber(rec.inductionId || rec.workerId);
-      if (n > maxIssued) maxIssued = n;
+  function getSheetHighestIdNum(serverInductions) {
+    let maxSheetNum = 0;
+    (serverInductions || []).forEach(r => {
+      const n = parseIndNumber(r.inductionId || r.workerId);
+      if (n > maxSheetNum) maxSheetNum = n;
     });
-    if (maxIssued > highestIssuedIdNum) {
-      recordIssuedIdNum(maxIssued);
-    }
-    return formatIndNo(maxIssued + 1);
+    return maxSheetNum;
+  }
+
+  function computeNextLocalInductionId() {
+    let maxPendingNum = 0;
+    pendingInductions.forEach(rec => {
+      const n = parseIndNumber(rec.inductionId || rec.workerId);
+      if (n > maxPendingNum) maxPendingNum = n;
+    });
+
+    const baselineNum = Math.max(highestIssuedIdNum, maxPendingNum);
+    return formatIndNo(baselineNum + 1);
   }
 
   function populateNextInductionId(forceReset = false) {
@@ -831,6 +839,7 @@
 
   function applyServerInductions(serverInductions, nextIdFromServer) {
     if (!Array.isArray(serverInductions)) return;
+
     const serverNormalized = serverInductions.map(r => {
       const idVal = formatIndNo(parseIndNumber(r.inductionId || r.workerId) || 1);
       const payload = r.qrPayload || `${idVal}|${r.fullName || ""}|${r.idPassportNo || ""}|${r.subcontractor || ""}|${r.trade || ""}`;
@@ -843,20 +852,59 @@
       };
     });
 
-    const pendingIds = new Set(pendingInductions.map(p => String(p.inductionId || p.workerId).trim().toUpperCase()));
+    const pendingIds = new Set(
+      pendingInductions.map(p => String(p.inductionId || p.workerId).trim().toUpperCase())
+    );
     const unsyncedLocal = inductionHistory.filter(r =>
       pendingIds.has(String(r.inductionId || r.workerId).trim().toUpperCase())
     );
 
+    // Google Sheets is authoritative for synced records (edits & deletions in Sheets apply to the app)
     inductionHistory = [...unsyncedLocal, ...serverNormalized];
     safeSet("ms_ind_history", JSON.stringify(inductionHistory));
-    renderInductionTable();
 
+    // Re-anchor counter to Google Sheets' current state (and srvNextNum if provided)
+    const sheetMax = getSheetHighestIdNum(serverNormalized);
     const srvNextNum = parseIndNumber(nextIdFromServer);
-    if (srvNextNum > 1) {
-      highestIssuedIdNum = Math.max(highestIssuedIdNum, srvNextNum - 1);
-      safeSet("ms_highest_id_num", String(highestIssuedIdNum));
+    const srvMax = srvNextNum > 0 ? Math.max(0, srvNextNum - 1) : 0;
+    highestIssuedIdNum = Math.max(sheetMax, srvMax);
+    safeSet("ms_highest_id_num", String(highestIssuedIdNum));
+
+    // Ensure any offline-queued pending induction continues cleanly after Google Sheets
+    let bumpCounter = highestIssuedIdNum;
+    let pendingChanged = false;
+    pendingInductions = pendingInductions.map(item => {
+      const itemNum = parseIndNumber(item.inductionId || item.workerId);
+      if (itemNum <= highestIssuedIdNum) {
+        bumpCounter += 1;
+        const newId = formatIndNo(bumpCounter);
+        const newPayload = `${newId}|${item.fullName || ""}|${item.idPassportNo || ""}|${item.subcontractor || ""}|${item.trade || ""}`;
+        pendingChanged = true;
+        return {
+          ...item,
+          inductionId: newId,
+          workerId: newId,
+          qrPayload: newPayload,
+          qrImageUrl: buildQrImageUrl(newPayload)
+        };
+      }
+      if (itemNum > bumpCounter) bumpCounter = itemNum;
+      return item;
+    });
+
+    if (pendingChanged) {
+      safeSet("ms_ind_pending", JSON.stringify(pendingInductions));
+      const updatedPendingMap = new Map(
+        pendingInductions.map(p => [String(p.fullName || "") + "|" + String(p.idPassportNo || ""), p])
+      );
+      inductionHistory = inductionHistory.map(rec => {
+        const match = updatedPendingMap.get(String(rec.fullName || "") + "|" + String(rec.idPassportNo || ""));
+        return match ? { ...rec, ...match } : rec;
+      });
+      safeSet("ms_ind_history", JSON.stringify(inductionHistory));
     }
+
+    renderInductionTable();
     populateNextInductionId(true);
     refreshCounters();
   }
@@ -875,7 +923,7 @@
 
     if (!navigator.onLine) {
       if (!silent) {
-        setInductionStatus("Offline — showing local queue; will sync to Google Sheets when online.", true);
+        setInductionStatus("Offline — local inductions will continue and sync to Google Sheets when online.", true);
       }
       return;
     }
@@ -984,10 +1032,12 @@
   }
 
   async function saveInductionRecord() {
+    if (navigator.onLine && hasValidScriptUrl() && !isSyncingInductions) {
+      await loadBackendData(true);
+    }
+
     const nextAssignedId = computeNextLocalInductionId();
-    const parsedCurrent = parseIndNumber(document.getElementById("indWorkerId").value);
-    const currentNum = parsedCurrent > 0 ? parsedCurrent : parseIndNumber(nextAssignedId);
-    const inductionId = formatIndNo(currentNum);
+    const inductionId = formatIndNo(parseIndNumber(nextAssignedId) || 1);
 
     const fullName = document.getElementById("indFullName").value.trim();
     const idPassportNo = document.getElementById("indIdOrPassport").value.trim();
@@ -1022,7 +1072,6 @@
       notes: document.getElementById("indNotes").value.trim()
     };
 
-    recordIssuedIdNum(currentNum);
     pendingInductions.push(rec);
     inductionHistory = [rec, ...inductionHistory];
     safeSet("ms_ind_pending", JSON.stringify(pendingInductions));
@@ -1044,7 +1093,7 @@
       setInductionStatus(`Saving ${fullName} (${inductionId}) online to Google Sheets...`, false);
       await syncInductions(false);
     } else {
-      setInductionStatus(`Offline: saved ${fullName} (${inductionId}) locally — will sync automatically when online.`, true);
+      setInductionStatus(`Offline: queued ${fullName} (${inductionId}) locally — will continue & sync when online.`, true);
     }
   }
 
@@ -1079,7 +1128,7 @@
     if (!pendingInductions.length) {
       if (!silent) {
         await loadBackendData(true);
-        setInductionStatus("Synced with online Google Sheets.", false);
+        setInductionStatus("Synced with Google Sheets.", false);
       }
       return;
     }
@@ -1132,9 +1181,9 @@
 
       if (!silent) {
         if (left.length === 0) {
-          setInductionStatus(`Synced ${syncedNow} induction(s) online — all devices update from Google Sheets.`, false);
+          setInductionStatus(`Synced ${syncedNow} induction(s) with Google Sheets.`, false);
         } else {
-          setInductionStatus(`Synced ${syncedNow}, ${left.length} still queued (${lastSyncError || "check deployment"}).`, true);
+          setInductionStatus(`Synced ${syncedNow}, ${left.length} still queued (${lastSyncError || "check connection"}).`, true);
         }
       }
     } finally {
