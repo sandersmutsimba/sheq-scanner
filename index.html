@@ -13,6 +13,8 @@
       --green-dark: #14532d;
       --green-soft: #dcfce7;
       --red: #b91c1c;
+      --amber-soft: #fef3c7;
+      --amber-text: #92400e;
       --bg: #f8fafc;
       --card: #ffffff;
       --border: #cbd5e1;
@@ -148,6 +150,19 @@
     /* Inline PIN Bar */
     .pin-row { display: flex; gap: 8px; align-items: center; }
     .pin-row input { flex: 1; }
+
+    /* Scan Feedback Banner */
+    .scan-toast {
+      margin: 8px auto;
+      max-width: 420px;
+      padding: 8px 12px;
+      border-radius: 7px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-align: center;
+    }
+    .scan-toast.ok { background: var(--green-soft); color: var(--green-dark); border: 1px solid #86efac; }
+    .scan-toast.dup { background: var(--amber-soft); color: var(--amber-text); border: 1px solid #fcd34d; }
 
     /* Tables */
     .table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; }
@@ -376,7 +391,7 @@
       </div>
 
       <div class="btn-bar">
-        <button type="button" class="btn" onclick="startCamera('tbt')">Scan TBT Attendance</button>
+        <button type="button" class="btn" onclick="startCamera('tbt')">Scan TBT Attendance (Continuous)</button>
         <button type="button" class="btn btn-danger" onclick="stopCamera()">Stop Camera</button>
         <button type="button" class="btn" onclick="syncTbtAttendance()">Sync TBT (<span id="tbtSyncCount">0</span>)</button>
         <button type="button" class="btn btn-light" onclick="exportTbtPdf()">Export TBT PDF</button>
@@ -384,6 +399,7 @@
         <button type="button" class="btn btn-light" onclick="newTbtSession()">New TBT Session</button>
       </div>
 
+      <div id="tbtScanToast" class="scan-toast hidden"></div>
       <div id="tbtCameraBox" class="scanner-box hidden"></div>
 
       <div class="pin-row field-gap">
@@ -472,9 +488,10 @@
       </div>
 
       <div class="btn-bar">
-        <button type="button" class="btn" onclick="startCamera('dsti')">Scan Crew QR</button>
+        <button type="button" class="btn" onclick="startCamera('dsti')">Scan Crew QR (Continuous)</button>
         <button type="button" class="btn btn-danger" onclick="stopCamera()">Stop Camera</button>
       </div>
+      <div id="dstiScanToast" class="scan-toast hidden"></div>
       <div id="dstiCameraBox" class="scanner-box hidden"></div>
 
       <div class="pin-row field-gap">
@@ -560,6 +577,38 @@
 
   let html5QrCode = null;
   let activeScanTarget = null;
+  let lastScanCooldownKey = "";
+  let lastScanCooldownTime = 0;
+  let audioCtx = null;
+
+  function playScanBeep() {
+    try {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (!audioCtx) return;
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(920, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.13);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.14);
+    } catch (e) {}
+  }
+
+  function showScanToast(mode, message, isDuplicate) {
+    const el = document.getElementById(mode === "tbt" ? "tbtScanToast" : "dstiScanToast");
+    if (!el) return;
+    el.textContent = message;
+    el.className = `scan-toast ${isDuplicate ? "dup" : "ok"}`;
+    el.classList.remove("hidden");
+  }
 
   function switchPage(panelId, btnEl) {
     stopCamera();
@@ -666,9 +715,7 @@
         localStorage.setItem("ms_server_next_id_num", String(serverNextIdNum));
         populateNextInductionId(true);
       }
-    } catch (e) {
-      // Fall back silently to cached TBT list and local ID counter
-    }
+    } catch (e) {}
   }
 
   function populateTbts(scripts) {
@@ -863,15 +910,27 @@
     alert(left.length === 0 ? "Inductions synced to Google Sheet." : `${left.length} induction(s) still queued offline.`);
   }
 
-  // ==================== CAMERA & ATTENDANCE ====================
+  // ==================== CONTINUOUS CAMERA & ATTENDANCE ====================
   function parseQrText(raw) {
-    const p = raw.split("|").map(s => s.trim());
-    const rawId = p[0] || "UNKNOWN";
+    const cleanRaw = String(raw || "").trim();
+    const p = cleanRaw.split("|").map(s => s.trim());
+    const rawId = p[0] || "";
     const parsedNum = parseIndNumber(rawId);
+    const fullName = p[1] || cleanRaw || "Worker";
     const hasIdPassportField = p.length >= 5;
+
+    let normalizedId = "";
+    if (parsedNum > 0) {
+      normalizedId = formatIndNo(parsedNum);
+    } else if (rawId) {
+      normalizedId = rawId.toUpperCase();
+    } else {
+      normalizedId = `SCAN-${cleanRaw.toUpperCase().replace(/\s+/g, "_")}`;
+    }
+
     return {
-      workerId: parsedNum > 0 ? formatIndNo(parsedNum) : rawId.toUpperCase(),
-      fullName: p[1] || raw,
+      workerId: normalizedId,
+      fullName,
       idPassportNo: hasIdPassportField ? (p[2] || "") : "",
       subcontractor: hasIdPassportField ? (p[3] || "General") : (p[2] || "General"),
       trade: hasIdPassportField ? (p[4] || "Worker") : (p[3] || "Worker")
@@ -892,6 +951,9 @@
 
   async function startCamera(target) {
     await stopCamera();
+    if (audioCtx && audioCtx.state === "suspended") {
+      try { await audioCtx.resume(); } catch (e) {}
+    }
     const boxMap = { tbt: "tbtCameraBox", dsti: "dstiCameraBox", foreman: "signoffCameraBox", sheq: "signoffCameraBox" };
     const box = document.getElementById(boxMap[target]);
     box.classList.remove("hidden");
@@ -901,15 +963,24 @@
     try {
       await html5QrCode.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
+        { fps: 12, qrbox: { width: 230, height: 230 } },
         (decoded) => {
           if (target === "foreman") {
+            playScanBeep();
             document.getElementById("dstiForemanSign").value = decoded;
             stopCamera();
           } else if (target === "sheq") {
+            playScanBeep();
             document.getElementById("dstiSheqSign").value = decoded;
             stopCamera();
           } else {
+            const cooldownKey = `${target}|${String(decoded || "").trim().toUpperCase()}`;
+            const nowMs = Date.now();
+            if (cooldownKey === lastScanCooldownKey && (nowMs - lastScanCooldownTime) < 1200) {
+              return;
+            }
+            lastScanCooldownKey = cooldownKey;
+            lastScanCooldownTime = nowMs;
             addScannedPerson(target, decoded);
           }
         }
@@ -937,10 +1008,13 @@
   function addScannedPerson(mode, raw) {
     const person = parseQrText(raw);
     const list = mode === "tbt" ? tbtAttendance : dstiAttendance;
-    if (list.some(item => item.workerId.toUpperCase() === person.workerId.toUpperCase())) {
-      alert(`${person.fullName} (${person.workerId}) is already listed.`);
+    const isDup = list.some(item => item.workerId.toUpperCase() === person.workerId.toUpperCase());
+
+    if (isDup) {
+      showScanToast(mode, `Already scanned: ${person.fullName} (${person.workerId})`, true);
       return;
     }
+
     const now = new Date();
     person.time = now.toTimeString().slice(0, 8);
     person.timestamp = now.toISOString();
@@ -953,8 +1027,11 @@
       localStorage.setItem("ms_dsti_att", JSON.stringify(dstiAttendance));
       renderDstiTable();
     }
+
     refreshCounters();
-    if (navigator.vibrate) navigator.vibrate(100);
+    playScanBeep();
+    if (navigator.vibrate) navigator.vibrate(90);
+    showScanToast(mode, `Scanned #${list.length}: ${person.fullName} (${person.workerId})`, false);
   }
 
   function renderTbtTable() {
@@ -993,6 +1070,8 @@
     tbtAttendance = [];
     localStorage.setItem("ms_tbt_att", "[]");
     document.getElementById("tbtFeedbackArea").value = "";
+    const toast = document.getElementById("tbtScanToast");
+    if (toast) toast.classList.add("hidden");
     renderTbtTable();
     refreshCounters();
   }
