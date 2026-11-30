@@ -109,6 +109,11 @@
       background: #ffffff;
       color: var(--text);
     }
+    input[readonly].auto-id {
+      background: #f1f5f9;
+      font-weight: 700;
+      color: var(--green-dark);
+    }
     textarea { min-height: 84px; resize: vertical; }
     #tbtScriptArea {
       min-height: 290px;
@@ -179,17 +184,14 @@
     }
     .qr-card img { max-width: 210px; border: 4px solid #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
 
-    /* 15-Point DSTI Checklist */
-    .dsti-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 8px 4px;
-      border-bottom: 1px solid #e2e8f0;
-      font-size: 0.86rem;
+    /* DSTI Checklist Table in Form */
+    .dsti-table input, .dsti-table select {
+      margin: 0;
+      padding: 6px 8px;
+      font-size: 0.84rem;
     }
-    .dsti-item select { width: 105px; padding: 6px 8px; }
+    .dsti-table select { width: 86px; }
+    .dsti-table input.time-col { width: 95px; }
 
     .scanner-box { width: 100%; max-width: 420px; margin: 10px auto; }
     .hidden { display: none !important; }
@@ -238,19 +240,22 @@
         <div class="grid-2 field-gap">
           <div>
             <label for="indSite">Site Name</label>
-            <input type="text" id="indSite" placeholder="e.g. Site A / Cluster Project" />
+            <input type="text" id="indSite" placeholder="e.g. Site Name / Work Zone" />
           </div>
           <div>
             <label for="indDate">Induction Date</label>
             <input type="date" id="indDate" />
           </div>
           <div>
-            <label for="indWorkerId">Worker ID</label>
-            <input type="text" id="indWorkerId" placeholder="e.g. WRK-001" />
+            <label for="indWorkerId">Induction ID (Auto-Generated)</label>
+            <div class="pin-row">
+              <input type="text" id="indWorkerId" class="auto-id" readonly value="WRK-001" />
+              <button type="button" class="btn btn-light" onclick="toggleManualIdEdit()">Edit</button>
+            </div>
           </div>
           <div>
-            <label for="indFullName">Full Name</label>
-            <input type="text" id="indFullName" placeholder="e.g. Worker Full Name" />
+            <label for="indFullName">Full Name (First Name &amp; Surname)</label>
+            <input type="text" id="indFullName" placeholder="e.g. First Name Surname" />
           </div>
           <div>
             <label for="indSubcontractor">Company / Subcontractor</label>
@@ -317,7 +322,7 @@
         <table>
           <thead>
             <tr>
-              <th>ID</th>
+              <th>Induction ID</th>
               <th>Name</th>
               <th>Diet</th>
               <th>Medical Restriction</th>
@@ -380,7 +385,7 @@
       <div id="tbtCameraBox" class="scanner-box hidden"></div>
 
       <div class="pin-row field-gap">
-        <input type="text" id="tbtManualInput" placeholder="Manual TBT entry: WRK-001|Name|Company|Trade" />
+        <input type="text" id="tbtManualInput" placeholder="Manual TBT entry: WRK-001|First Surname|Company|Trade" />
         <button type="button" class="btn btn-light" onclick="addManualTbt()">Add</button>
       </div>
 
@@ -388,7 +393,7 @@
         <table>
           <thead>
             <tr>
-              <th>ID</th>
+              <th>Induction ID</th>
               <th>Name</th>
               <th>Company / Subcontractor</th>
               <th>Time</th>
@@ -412,40 +417,55 @@
 
       <div class="grid-2 field-gap">
         <div>
-          <label for="dstiDept">Department / Section</label>
+          <label for="dstiDept">DEPARTMENT:</label>
           <input type="text" id="dstiDept" placeholder="e.g. Civil / Structural / Operations" />
         </div>
         <div>
-          <label for="dstiArea">Area / Location</label>
+          <label for="dstiArea">AREA:</label>
           <input type="text" id="dstiArea" placeholder="e.g. Section / Block / Work Area" />
         </div>
         <div>
-          <label for="dstiSite">Site Name</label>
-          <input type="text" id="dstiSite" placeholder="e.g. Site Name" />
+          <label for="dstiRef">CHECKLIST:</label>
+          <input type="text" id="dstiRef" placeholder="e.g. DSTI Checklist Ref" />
         </div>
         <div>
-          <label for="dstiRef">Checklist Ref</label>
-          <input type="text" id="dstiRef" placeholder="e.g. DSTI-15PT" />
+          <label for="dstiDate">DATE:</label>
+          <input type="date" id="dstiDate" />
         </div>
       </div>
 
       <div class="field-gap">
-        <label>15-Point Pre-Task Checklist</label>
-        <div id="dstiChecklistBox"></div>
+        <label>DESCRIPTION / TO STANDARD / CORRECTIVE MEASURES / TIME</label>
+        <div class="table-wrap">
+          <table class="dsti-table">
+            <thead>
+              <tr>
+                <th>DESCRIPTION</th>
+                <th>TO STANDARD</th>
+                <th>CORRECTIVE MEASURES</th>
+                <th>TIME</th>
+              </tr>
+            </thead>
+            <tbody id="dstiChecklistBody"></tbody>
+          </table>
+        </div>
+        <p style="font-size:0.78rem; color:var(--muted); margin:6px 0 0;">
+          The above list does not exclude and or wave any other checklist and or legal requirement.
+        </p>
       </div>
 
       <div class="grid-3 field-gap">
         <div>
-          <label for="dstiTasks">Planned Tasks</label>
-          <textarea id="dstiTasks" placeholder="Tasks for today's shift..."></textarea>
+          <label for="dstiTasks">TASKS:</label>
+          <textarea id="dstiTasks" rows="4" placeholder="Planned tasks for today's shift..."></textarea>
         </div>
         <div>
-          <label for="dstiHazards">Hazards Identified</label>
-          <textarea id="dstiHazards" placeholder="Site hazards, terrain, heights, lifting, plant..."></textarea>
+          <label for="dstiHazards">HAZARDS:</label>
+          <textarea id="dstiHazards" rows="4" placeholder="Identified site hazards..."></textarea>
         </div>
         <div>
-          <label for="dstiControls">Control Measures</label>
-          <textarea id="dstiControls" placeholder="Barricades, PPE, spotters, permits..."></textarea>
+          <label for="dstiControls">PRECAUTIONS:</label>
+          <textarea id="dstiControls" rows="4" placeholder="Required precautions & controls..."></textarea>
         </div>
       </div>
 
@@ -456,7 +476,7 @@
       <div id="dstiCameraBox" class="scanner-box hidden"></div>
 
       <div class="pin-row field-gap">
-        <input type="text" id="dstiManualInput" placeholder="Manual crew entry: WRK-002|Name|Company|Trade" />
+        <input type="text" id="dstiManualInput" placeholder="Manual crew entry: WRK-002|First Surname|Company|Trade" />
         <button type="button" class="btn btn-light" onclick="addManualDsti()">Add Crew</button>
       </div>
 
@@ -464,7 +484,7 @@
         <table>
           <thead>
             <tr>
-              <th>ID</th>
+              <th>Indu No.</th>
               <th>Name</th>
               <th>Company / Subcontractor</th>
               <th>Time</th>
@@ -478,16 +498,16 @@
 
       <div class="grid-2 field-gap">
         <div>
-          <label for="dstiForemanSign">Foreman / Supervisor Signoff (QR or Name)</label>
+          <label for="dstiForemanSign">Responsible Person: Foreman/Supervisor (Print Name / QR)</label>
           <div class="pin-row">
-            <input type="text" id="dstiForemanSign" placeholder="Scan or enter supervisor signoff" />
+            <input type="text" id="dstiForemanSign" placeholder="Print Name or scan QR" />
             <button type="button" class="btn btn-light" onclick="startCamera('foreman')">Scan QR</button>
           </div>
         </div>
         <div>
-          <label for="dstiSheqSign">SHE Officer / Rep Signoff (QR or Name)</label>
+          <label for="dstiSheqSign">SHE Officer /Rep (Print Name / QR)</label>
           <div class="pin-row">
-            <input type="text" id="dstiSheqSign" placeholder="Scan or enter SHEQ signoff" />
+            <input type="text" id="dstiSheqSign" placeholder="Print Name or scan QR" />
             <button type="button" class="btn btn-light" onclick="startCamera('sheq')">Scan QR</button>
           </div>
         </div>
@@ -496,6 +516,7 @@
 
       <div class="btn-bar">
         <button type="button" class="btn" onclick="submitDstiRecord()">Save &amp; Sync DSTI</button>
+        <button type="button" class="btn btn-light" onclick="exportDstiSamplePdf()">Export DSTI Report PDF</button>
         <button type="button" class="btn btn-light" onclick="syncQueuedDsti()">Sync Queued DSTIs (<span id="dstiQueueBadge">0</span>)</button>
       </div>
     </div>
@@ -508,25 +529,26 @@
   const INDUCTION_PIN = "2026";
   const SERVER_INDUCTION_CODE = "SIMBA-IND-2026";
 
-  const DSTI_15_POINTS = [
-    "1. Induction & PPE compliance verified for all crew members",
-    "2. Work zone demarcated, barricaded & warning signs posted",
-    "3. Slope stability, excavations & ground conditions inspected",
-    "4. Scaffolding, ladders & working platforms safe & tagged",
-    "5. Fall arrest / height protection inspected & anchored",
-    "6. Hand & power tools inspected with guards intact",
-    "7. Lifting equipment, slings & rigging certified & checked",
-    "8. Mobile plant / vehicle routes & spotters assigned",
-    "9. Hazardous substances / fuel stored safely & SDS available",
-    "10. Housekeeping clear of trip/slip & sharp hazards",
-    "11. Firefighting & first-aid equipment accessible",
-    "12. Underground / overhead services checked prior to work",
-    "13. Permit-to-work conditions verified where required",
-    "14. Crew fitness for duty & medical restrictions checked",
-    "15. Emergency response & muster point briefed to crew"
+  const DSTI_SAMPLE_ITEMS = [
+    "Excavations barricaded & Valid Permits",
+    "Work area cleaned (End & start of each shift)",
+    "Electrical equipment",
+    "Machine guarding adequate",
+    "Safe access & egress to all working areas",
+    "Scaffolding tagged and safe for use",
+    "P.P.E (Utilized & available)",
+    "Lifelines erected for elevated work.",
+    "Double lanyards issued and used correctly",
+    "Solid barricading & covers (Openings/edges)",
+    "Lifting/rigging operations & equipment",
+    "Confined space permits",
+    "Hot work permits",
+    "Electrical/Mechanical (Lock-out)",
+    "No overhead work allowed"
   ];
 
   let tbtList = [];
+  let serverNextIdNum = 1;
   let inductionHistory = JSON.parse(localStorage.getItem("ms_ind_history") || "[]");
   let pendingInductions = JSON.parse(localStorage.getItem("ms_ind_pending") || "[]");
   let tbtAttendance = JSON.parse(localStorage.getItem("ms_tbt_att") || "[]");
@@ -548,7 +570,9 @@
   }
 
   window.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("indDate").value = new Date().toISOString().split("T")[0];
+    const todayIso = new Date().toISOString().split("T")[0];
+    document.getElementById("indDate").value = todayIso;
+    document.getElementById("dstiDate").value = todayIso;
     buildDstiChecklist();
     setupSignaturePad();
     renderInductionTable();
@@ -556,10 +580,14 @@
     renderDstiTable();
     refreshCounters();
     updateNetBadge();
-    loadWeeklyTbts();
+    populateNextInductionId();
+    loadBackendData();
   });
 
-  window.addEventListener("online", updateNetBadge);
+  window.addEventListener("online", () => {
+    updateNetBadge();
+    loadBackendData();
+  });
   window.addEventListener("offline", updateNetBadge);
 
   function updateNetBadge() {
@@ -575,10 +603,61 @@
     document.getElementById("dstiQueueBadge").textContent = pendingDsti.length;
   }
 
-  // ==================== WEEKLY TBTS ====================
-  async function loadWeeklyTbts() {
+  // ==================== AUTO INDUCTION ID ====================
+  function parseWrkNumber(idStr) {
+    const match = String(idStr || "").trim().match(/^WRK-(\d+)$/i);
+    if (!match) return 0;
+    const n = parseInt(match[1], 10);
+    return isNaN(n) ? 0 : n;
+  }
+
+  function formatWrkCode(num) {
+    return `WRK-${String(Math.max(1, num)).padStart(3, "0")}`;
+  }
+
+  function computeNextLocalInductionId() {
+    let maxNum = serverNextIdNum - 1;
+    [...inductionHistory, ...pendingInductions].forEach(rec => {
+      const n = parseWrkNumber(rec.inductionId || rec.workerId);
+      if (n > maxNum) maxNum = n;
+    });
+    return formatWrkCode(Math.max(0, maxNum) + 1);
+  }
+
+  function populateNextInductionId(forceReset = false) {
+    const input = document.getElementById("indWorkerId");
+    if (!input) return;
+    if (forceReset || !input.value.trim()) {
+      input.value = computeNextLocalInductionId();
+    }
+  }
+
+  function toggleManualIdEdit() {
+    const input = document.getElementById("indWorkerId");
+    const isNowEditable = input.hasAttribute("readonly");
+    if (isNowEditable) {
+      input.removeAttribute("readonly");
+      input.classList.remove("auto-id");
+      input.focus();
+    } else {
+      input.setAttribute("readonly", "readonly");
+      input.classList.add("auto-id");
+      if (!input.value.trim()) {
+        input.value = computeNextLocalInductionId();
+      }
+    }
+  }
+
+  // ==================== WEEKLY TBTS & NEXT ID FETCH ====================
+  async function loadBackendData() {
     const cached = JSON.parse(localStorage.getItem("ms_cached_tbts") || "[]");
     if (cached.length) populateTbts(cached);
+
+    const cachedNextNum = parseInt(localStorage.getItem("ms_server_next_id_num") || "1", 10);
+    if (!isNaN(cachedNextNum) && cachedNextNum > serverNextIdNum) {
+      serverNextIdNum = cachedNextNum;
+    }
+    populateNextInductionId(true);
 
     if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
     try {
@@ -587,12 +666,20 @@
       const res = await fetch(SCRIPT_URL, { signal: controller.signal });
       clearTimeout(timer);
       const data = await res.json();
+
       if (Array.isArray(data.scripts) && data.scripts.length) {
         localStorage.setItem("ms_cached_tbts", JSON.stringify(data.scripts));
         populateTbts(data.scripts);
       }
+
+      const srvNum = parseWrkNumber(data.nextInductionId);
+      if (srvNum > 0) {
+        serverNextIdNum = Math.max(serverNextIdNum, srvNum);
+        localStorage.setItem("ms_server_next_id_num", String(serverNextIdNum));
+        populateNextInductionId(true);
+      }
     } catch (e) {
-      // Fall back silently to cached TBT list
+      // Fall back silently to cached TBT list and local ID counter
     }
   }
 
@@ -621,6 +708,7 @@
       alert("Invalid Induction PIN.");
       return;
     }
+    populateNextInductionId(true);
     document.getElementById("inductionFormArea").classList.remove("hidden");
   }
 
@@ -669,21 +757,25 @@
   }
 
   function saveInductionRecord() {
-    const workerId = document.getElementById("indWorkerId").value.trim();
+    let inductionId = document.getElementById("indWorkerId").value.trim().toUpperCase();
+    if (!inductionId) {
+      inductionId = computeNextLocalInductionId();
+    }
     const fullName = document.getElementById("indFullName").value.trim();
     const subcontractor = document.getElementById("indSubcontractor").value.trim();
     const trade = document.getElementById("indTrade").value.trim();
 
-    if (!workerId || !fullName || !subcontractor || !trade) {
-      alert("Enter Worker ID, Full Name, Company/Subcontractor, and Trade.");
+    if (!fullName || !subcontractor || !trade) {
+      alert("Enter Full Name, Company/Subcontractor, and Trade.");
       return;
     }
 
-    const qrPayload = `${workerId}|${fullName}|${subcontractor}|${trade}`;
+    const qrPayload = `${inductionId}|${fullName}|${subcontractor}|${trade}`;
     const rec = {
       inductionDate: document.getElementById("indDate").value,
       site: document.getElementById("indSite").value.trim(),
-      workerId,
+      inductionId,
+      workerId: inductionId,
       fullName,
       subcontractor,
       trade,
@@ -706,13 +798,24 @@
     refreshCounters();
 
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(qrPayload)}`;
-    document.getElementById("qrResultTitle").textContent = `${fullName} (${workerId})`;
+    document.getElementById("qrResultTitle").textContent = `${fullName} (${inductionId})`;
     document.getElementById("qrResultPayload").textContent = qrPayload;
     document.getElementById("qrResultImg").src = qrUrl;
     const dl = document.getElementById("qrDownloadBtn");
     dl.href = qrUrl;
-    dl.download = `${workerId}_${fullName.replace(/\s+/g, "_")}_QR.png`;
+    dl.download = `${inductionId}_${fullName.replace(/\s+/g, "_")}_QR.png`;
     document.getElementById("qrResultCard").classList.remove("hidden");
+
+    document.getElementById("indFullName").value = "";
+    document.getElementById("indTrade").value = "";
+    document.getElementById("indMedical").value = "";
+    document.getElementById("indNotes").value = "";
+    clearIndSig();
+
+    const idInput = document.getElementById("indWorkerId");
+    idInput.setAttribute("readonly", "readonly");
+    idInput.classList.add("auto-id");
+    populateNextInductionId(true);
 
     if (navigator.onLine) syncInductions();
   }
@@ -725,7 +828,7 @@
     }
     tbody.innerHTML = inductionHistory.map(r => `
       <tr>
-        <td>${escapeHtml(r.workerId)}</td>
+        <td>${escapeHtml(r.inductionId || r.workerId)}</td>
         <td>${escapeHtml(r.fullName)}</td>
         <td>${escapeHtml(r.specialDiet)}</td>
         <td>${escapeHtml(r.medicalRestrictions)}</td>
@@ -751,13 +854,22 @@
           body: JSON.stringify({ action: "induct", inductionCode: SERVER_INDUCTION_CODE, induction: item })
         });
         const data = await res.json();
-        if (!data.ok) left.push(item);
+        if (!data.ok) {
+          left.push(item);
+        } else {
+          const srvNum = parseWrkNumber(data.nextInductionId);
+          if (srvNum > serverNextIdNum) {
+            serverNextIdNum = srvNum;
+            localStorage.setItem("ms_server_next_id_num", String(serverNextIdNum));
+          }
+        }
       } catch (e) {
         left.push(item);
       }
     }
     pendingInductions = left;
     localStorage.setItem("ms_ind_pending", JSON.stringify(pendingInductions));
+    populateNextInductionId(true);
     refreshCounters();
     alert(left.length === 0 ? "Inductions synced to Google Sheet." : `${left.length} induction(s) still queued offline.`);
   }
@@ -766,7 +878,7 @@
   function parseQrText(raw) {
     const p = raw.split("|").map(s => s.trim());
     return {
-      workerId: p[0] || "UNKNOWN",
+      workerId: (p[0] || "UNKNOWN").toUpperCase(),
       fullName: p[1] || raw,
       subcontractor: p[2] || "General",
       trade: p[3] || "Worker"
@@ -953,7 +1065,7 @@
       alert("No TBT attendees to export.");
       return;
     }
-    const header = ["WorkerID", "FullName", "Subcontractor", "Trade", "Time"];
+    const header = ["InductionID", "FullName", "Subcontractor", "Trade", "Time"];
     const lines = [header.join(",")].concat(
       tbtAttendance.map(w => [w.workerId, w.fullName, w.subcontractor, w.trade, w.time || ""].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
     );
@@ -982,42 +1094,62 @@
 
     const body = tbtAttendance.map((w, i) => [i + 1, w.workerId, w.fullName, w.subcontractor, w.time || ""]);
     if (typeof doc.autoTable === "function") {
-      doc.autoTable({ startY: 28, head: [["#", "ID", "Name", "Subcontractor", "Time"]], body });
+      doc.autoTable({ startY: 28, head: [["#", "Induction ID", "Name", "Subcontractor", "Time"]], body });
     }
     doc.save(`TBT_Attendance_${new Date().toISOString().split("T")[0]}.pdf`);
   }
 
-  // ==================== DSTI ====================
+  // ==================== DSTI & SAMPLE PDF EXPORT ====================
   function buildDstiChecklist() {
-    const box = document.getElementById("dstiChecklistBox");
-    box.innerHTML = DSTI_15_POINTS.map((labelText, idx) => `
-      <div class="dsti-item">
-        <span>${escapeHtml(labelText)}</span>
-        <select id="dsti_item_${idx}">
-          <option value="YES">YES</option>
-          <option value="NO">NO</option>
-          <option value="N/A">N/A</option>
-        </select>
-      </div>
+    const tbody = document.getElementById("dstiChecklistBody");
+    tbody.innerHTML = DSTI_SAMPLE_ITEMS.map((desc, idx) => `
+      <tr>
+        <td>${escapeHtml(desc)}</td>
+        <td>
+          <select id="dsti_std_${idx}">
+            <option value="YES">YES</option>
+            <option value="NO">NO</option>
+          </select>
+        </td>
+        <td>
+          <input type="text" id="dsti_corr_${idx}" placeholder="Corrective measure" />
+        </td>
+        <td>
+          <input type="text" id="dsti_time_${idx}" class="time-col" placeholder="HH:MM" />
+        </td>
+      </tr>
     `).join("");
   }
 
-  async function submitDstiRecord() {
+  function collectDstiFormData() {
     const now = new Date();
+    const dateVal = document.getElementById("dstiDate").value || now.toISOString().split("T")[0];
+    const timeVal = now.toTimeString().slice(0, 5);
+    const dept = document.getElementById("dstiDept").value.trim();
+    const area = document.getElementById("dstiArea").value.trim();
+    const checklistRef = document.getElementById("dstiRef").value.trim();
     const foreman = document.getElementById("dstiForemanSign").value.trim();
     const sheq = document.getElementById("dstiSheqSign").value.trim();
 
-    const record = {
-      date: now.toISOString().split("T")[0],
-      time: now.toTimeString().slice(0, 5),
-      site: document.getElementById("dstiSite").value.trim(),
-      department: document.getElementById("dstiDept").value.trim(),
-      area: document.getElementById("dstiArea").value.trim(),
-      checklistRef: document.getElementById("dstiRef").value.trim(),
-      checklistItems: DSTI_15_POINTS.map((q, i) => ({
-        item: q,
-        status: document.getElementById(`dsti_item_${i}`).value
+    const rows = DSTI_SAMPLE_ITEMS.map((desc, idx) => ({
+      description: desc,
+      toStandard: document.getElementById(`dsti_std_${idx}`).value,
+      correctiveMeasures: document.getElementById(`dsti_corr_${idx}`).value.trim(),
+      time: document.getElementById(`dsti_time_${idx}`).value.trim()
+    }));
+
+    return {
+      date: dateVal,
+      time: timeVal,
+      site: area || dept,
+      department: dept,
+      area,
+      checklistRef,
+      checklistItems: rows.map(r => ({
+        question: r.description,
+        answer: `${r.toStandard}${r.correctiveMeasures ? " (" + r.correctiveMeasures + ")" : ""}${r.time ? " @" + r.time : ""}`
       })),
+      checklistRows: rows,
       tasks: document.getElementById("dstiTasks").value.trim(),
       hazards: document.getElementById("dstiHazards").value.trim(),
       precautions: document.getElementById("dstiControls").value.trim(),
@@ -1027,6 +1159,180 @@
       sheqQrSignoff: sheq,
       attendeeCount: dstiAttendance.length
     };
+  }
+
+  function splitFirstAndSurname(fullName) {
+    const parts = String(fullName || "").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return { firstName: "", surname: "" };
+    if (parts.length === 1) return { firstName: parts[0], surname: "" };
+    return {
+      firstName: parts.slice(0, -1).join(" "),
+      surname: parts[parts.length - 1]
+    };
+  }
+
+  function exportDstiSamplePdf() {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      alert("PDF library not loaded yet.");
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const data = collectDstiFormData();
+
+    // Left Half: DAILY SUPERVISORS TASK INSTRUCTION
+    const leftX = 10;
+    const leftW = 135;
+    let y = 12;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("DAILY SUPERVISORS TASK INSTRUCTION", leftX + leftW / 2, y, { align: "center" });
+    doc.line(leftX + 34, y + 1, leftX + leftW - 34, y + 1);
+
+    y += 6;
+    doc.setFontSize(7.5);
+    doc.rect(leftX, y, 52, 5.5);
+    doc.text(`DEPARTMENT: ${data.department}`, leftX + 1.5, y + 3.8);
+    doc.rect(leftX + 52, y, 24, 5.5);
+    doc.rect(leftX + 76, y, 59, 5.5);
+    doc.text(`AREA: ${data.area}`, leftX + 77.5, y + 3.8);
+
+    y += 6.5;
+    doc.rect(leftX, y, 76, 5.5);
+    doc.text(`CHECKLIST: ${data.checklistRef}`, leftX + 1.5, y + 3.8);
+    doc.rect(leftX + 76, y, 59, 5.5);
+    doc.text(`DATE: ${data.date}`, leftX + 77.5, y + 3.8);
+
+    y += 7;
+    if (typeof doc.autoTable === "function") {
+      doc.autoTable({
+        startY: y,
+        margin: { left: leftX, right: 152 },
+        tableWidth: leftW,
+        styles: { fontSize: 6.5, cellPadding: 0.9, lineColor: [40, 40, 40], lineWidth: 0.2, textColor: [0, 0, 0] },
+        headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold", halign: "center" },
+        head: [
+          [
+            { content: "DESCRIPTION", rowSpan: 2, styles: { valign: "middle" } },
+            { content: "TO STANDARD", colSpan: 2 },
+            { content: "CORRECTIVE MEASURES", rowSpan: 2, styles: { valign: "middle" } },
+            { content: "TIME", rowSpan: 2, styles: { valign: "middle" } }
+          ],
+          [
+            { content: "YES", styles: { cellWidth: 8 } },
+            { content: "NO", styles: { cellWidth: 8 } }
+          ]
+        ],
+        body: data.checklistRows.map(r => [
+          r.description,
+          r.toStandard === "YES" ? "X" : "",
+          r.toStandard === "NO" ? "X" : "",
+          r.correctiveMeasures,
+          r.time
+        ]),
+        columnStyles: {
+          0: { cellWidth: 54 },
+          1: { cellWidth: 8, halign: "center" },
+          2: { cellWidth: 8, halign: "center" },
+          3: { cellWidth: 49 },
+          4: { cellWidth: 16, halign: "center" }
+        }
+      });
+      y = doc.lastAutoTable.finalY + 2.5;
+    }
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.5);
+    doc.text("The above list does not exclude and or wave any other checklist and or legal requirement.", leftX, y);
+    y += 3;
+
+    const boxHeight = 9.5;
+    [
+      { label: "TASKS:", text: data.tasks },
+      { label: "HAZARDS:", text: data.hazards },
+      { label: "PRECAUTIONS:", text: data.precautions }
+    ].forEach(blk => {
+      doc.rect(leftX, y, leftW, boxHeight);
+      doc.setFont("helvetica", "bold");
+      doc.text(blk.label, leftX + 1.5, y + 3);
+      doc.setFont("helvetica", "normal");
+      doc.text(blk.text, leftX + 1.5, y + 6.5, { maxWidth: leftW - 3 });
+      y += boxHeight;
+    });
+
+    y += 3.5;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.text("SAFE TASK INSTRUCTION:", leftX, y);
+    doc.line(leftX, y + 0.6, leftX + 34, y + 0.6);
+    y += 3.2;
+    doc.setFont("helvetica", "normal");
+    doc.text("I hereby certify that the above items were checked and all workers under my supervision received a safe", leftX, y);
+    y += 3;
+    doc.text("task instruction:", leftX, y);
+
+    y += 4.5;
+    doc.text("Responsible Person:", leftX, y);
+    doc.line(leftX + 36, y, leftX + 104, y);
+    doc.text("Signature:", leftX + 82, y + 3.2);
+    y += 3.2;
+    doc.text("Foreman/Supervisor", leftX, y);
+    doc.text(`Print Name: ${data.foremanName}`, leftX + 36, y);
+
+    y += 5.5;
+    doc.text("SHE Officer /Rep", leftX, y);
+    doc.line(leftX + 24, y + 2.5, leftX + 92, y + 2.5);
+    doc.text(`Print Name: ${data.sheqName}`, leftX + 24, y + 5.8);
+    doc.text("Signature:", leftX + 76, y + 5.8);
+
+    // Center Divider
+    doc.setDrawColor(120, 120, 120);
+    doc.setLineWidth(1.2);
+    doc.line(148.5, 8, 148.5, 200);
+    doc.setDrawColor(40, 40, 40);
+    doc.setLineWidth(0.2);
+
+    // Right Half: Attendance register
+    const rightX = 156;
+    const rightW = 131;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("Attendance register", rightX + rightW / 2, 12, { align: "center" });
+    doc.line(rightX + 44, 13, rightX + rightW - 44, 13);
+
+    const minRegisterRows = 32;
+    const attRows = dstiAttendance.map(w => {
+      const split = splitFirstAndSurname(w.fullName);
+      return [w.workerId, split.firstName, split.surname, ""];
+    });
+    while (attRows.length < minRegisterRows) {
+      attRows.push(["", "", "", ""]);
+    }
+
+    if (typeof doc.autoTable === "function") {
+      doc.autoTable({
+        startY: 17,
+        margin: { left: rightX, right: 10 },
+        tableWidth: rightW,
+        styles: { fontSize: 6.8, cellPadding: 1.1, minCellHeight: 5.2, lineColor: [40, 40, 40], lineWidth: 0.2, textColor: [0, 0, 0] },
+        headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold", halign: "center" },
+        head: [["Indu No.", "Name", "Surname", "Signature"]],
+        body: attRows,
+        columnStyles: {
+          0: { cellWidth: 24 },
+          1: { cellWidth: 36 },
+          2: { cellWidth: 36 },
+          3: { cellWidth: 35 }
+        }
+      });
+    }
+
+    doc.save(`DSTI_Report_${data.date || "register"}.pdf`);
+  }
+
+  async function submitDstiRecord() {
+    const record = collectDstiFormData();
 
     const crewRows = dstiAttendance.map(w => ({
       timestamp: w.timestamp,
@@ -1038,7 +1344,7 @@
       fullName: w.fullName,
       subcontractor: w.subcontractor,
       trade: w.trade,
-      supervisor: foreman,
+      supervisor: record.foremanName,
       feedback: ""
     }));
 
