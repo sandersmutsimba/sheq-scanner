@@ -2,855 +2,1086 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Site Records App — Induction, TBT & DSTI</title>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Benjamin Borrowdale SHEQ Site Records</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 12px; background: #f1f5f9; color: #0f172a; }
-    .card { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
-    h2 { margin: 0 0 10px; font-size: 1.08rem; color: #156b54; }
-    h3 { margin: 12px 0 6px; font-size: 0.95rem; color: #1e293b; }
-    label { display: block; font-size: 0.8rem; font-weight: 600; margin: 7px 0 3px; }
-    input, select, textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.92rem; }
-    textarea[readonly], input[readonly] { background: #f1f5f9; color: #334155; line-height: 1.4; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; }
-    .btn { display: inline-block; padding: 9px 13px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.88rem; margin: 4px 4px 4px 0; text-decoration: none; }
-    .btn-primary { background: #156b54; color: #fff; }
-    .btn-success { background: #15803d; color: #fff; }
-    .btn-warn { background: #c2410c; color: #fff; }
-    .btn-outline { background: #fff; border: 1px solid #156b54; color: #156b54; }
-    .badge { background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 12px; font-size: 0.78rem; font-weight: 700; }
-    #reader { width: 100%; border-radius: 8px; overflow: hidden; margin-top: 8px; }
-    #scanBanner { padding: 10px; border-radius: 6px; font-weight: 700; display: none; margin-top: 8px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-top: 8px; }
-    th, td { border-bottom: 1px solid #e2e8f0; padding: 6px; text-align: left; vertical-align: top; }
-    th { background: #f8fafc; }
-    #sigCanvas { width: 100%; height: 130px; border: 1px dashed #475569; border-radius: 6px; background: #fff; touch-action: none; }
-    .qr-box { margin-top: 10px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; display: none; }
-    .qr-box img { width: 145px; height: 145px; display: block; margin: 6px 0; background: #fff; padding: 6px; border: 1px solid #cbd5e1; }
-    .sig-thumb { max-height: 26px; border: 1px solid #cbd5e1; }
-    .chk-row input, .chk-row select { padding: 5px; font-size: 0.78rem; }
+    :root {
+      --green: #166534;
+      --green-dark: #14532d;
+      --green-soft: #dcfce7;
+      --red: #b91c1c;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px 16px 48px; }
+    .container { max-width: 1120px; margin: 0 auto; }
+
+    /* Top Page / Module Switcher */
+    .top-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      position: sticky;
+      top: 8px;
+      z-index: 40;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+    .nav-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .nav-btn {
+      border: 1px solid var(--green);
+      background: #ffffff;
+      color: var(--green);
+      padding: 8px 13px;
+      border-radius: 7px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-btn.active { background: var(--green); color: #ffffff; }
+    .net-badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: #f1f5f9;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    /* Non-continuous Page Panels */
+    .page-panel { display: none; }
+    .page-panel.active { display: block; }
+
+    /* Section Card */
+    .section-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 14px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--green-dark);
+    }
+    .count-pill {
+      background: var(--green-soft);
+      color: var(--green-dark);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    /* Grid & Inputs */
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 720px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+    .grid-3 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 820px) { .grid-3 { grid-template-columns: repeat(3, 1fr); } }
+
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.9rem;
+      background: #ffffff;
+      color: var(--text);
+    }
+    textarea { min-height: 84px; resize: vertical; }
+    .field-gap { margin-bottom: 12px; }
+
+    /* Buttons */
+    .btn-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .btn {
+      border: 1px solid var(--green);
+      background: var(--green);
+      color: #ffffff;
+      padding: 8px 13px;
+      border-radius: 7px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn:hover { background: var(--green-dark); }
+    .btn-light { background: #ffffff; color: var(--text); border-color: var(--border); }
+    .btn-light:hover { background: #f1f5f9; }
+    .btn-danger { background: var(--red); border-color: var(--red); color: #ffffff; }
+
+    /* Inline PIN Bar */
+    .pin-row { display: flex; gap: 8px; align-items: center; }
+    .pin-row input { flex: 1; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th {
+      background: #f8fafc;
+      color: var(--text);
+      font-weight: 700;
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td { padding: 8px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+
+    /* Signature & QR */
+    canvas.sig-pad {
+      width: 100%;
+      height: 125px;
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      background: #f8fafc;
+      touch-action: none;
+      display: block;
+    }
+    .qr-card {
+      margin-top: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      text-align: center;
+    }
+    .qr-card img { max-width: 210px; border: 4px solid #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
+
+    /* 15-Point DSTI Checklist */
+    .dsti-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 4px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 0.86rem;
+    }
+    .dsti-item select { width: 105px; padding: 6px 8px; }
+
+    .scanner-box { width: 100%; max-width: 420px; margin: 10px auto; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
+<div class="container">
 
-  <!-- 1. INDUCTION REGISTER (PIN-PROTECTED CAPTURE) -->
-  <div class="card">
-    <h2>1. Induction Register & QR ID Generator <span class="badge" id="inductedBadge">0 Inducted</span></h2>
-
-    <div id="inductionLockBar">
-      <label>Authorized Induction PIN (Restricted Capture)</label>
-      <div style="display:flex; gap:6px;">
-        <input id="inductionPinInput" type="password" placeholder="Enter induction PIN" />
-        <button class="btn btn-primary" type="button" onclick="unlockInduction()">Unlock</button>
-        <button class="btn btn-outline" type="button" onclick="lockInduction()">Lock</button>
-      </div>
+  <!-- Top Page Selector -->
+  <div class="top-nav" role="navigation" aria-label="SHEQ App Pages">
+    <div class="nav-group">
+      <button type="button" class="nav-btn active" data-panel="panel-induction" onclick="switchPage('panel-induction', this)">
+        1. Induction &amp; QR
+      </button>
+      <button type="button" class="nav-btn" data-panel="panel-tbt" onclick="switchPage('panel-tbt', this)">
+        2. TBTs &amp; Attendance
+      </button>
+      <button type="button" class="nav-btn" data-panel="panel-dsti" onclick="switchPage('panel-dsti', this)">
+        3. DSTI &amp; Signoff
+      </button>
+      <button type="button" class="nav-btn" data-panel="panel-all" onclick="switchPage('panel-all', this)">
+        All Pages
+      </button>
     </div>
-
-    <div id="inductionPanel" style="display:none;">
-      <button class="btn btn-outline" type="button" onclick="lockInduction()">Lock Induction Panel</button>
-      <div class="grid-2">
-        <div>
-          <label>Auto Worker ID</label>
-          <input id="indWorkerId" readonly />
-        </div>
-        <div>
-          <label>Induction Date</label>
-          <input id="indDate" type="date" />
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div>
-          <label>Full Name</label>
-          <input id="indFullName" placeholder="e.g. Tatenda Ncube" oninput="updateLivePayload()" />
-        </div>
-        <div>
-          <label>Subcontractor / Employer</label>
-          <input id="indSubcontractor" value="Simbaredu Construction" oninput="updateLivePayload()" />
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div>
-          <label>Trade / Role</label>
-          <input id="indTrade" placeholder="e.g. Mason" oninput="updateLivePayload()" />
-        </div>
-        <div>
-          <label>Special Diet Allocation</label>
-          <select id="indDiet">
-            <option value="Standard Diet">Standard Diet</option>
-            <option value="Vegetarian">Vegetarian</option>
-            <option value="Halal">Halal</option>
-            <option value="Diabetic / Low Sugar">Diabetic / Low Sugar</option>
-            <option value="No Pork">No Pork</option>
-            <option value="Other Special Diet">Other Special Diet</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div>
-          <label>Medical Conditions Restricting Work</label>
-          <input id="indMedical" value="None" placeholder="e.g. No working above 2m; Hypertension; Asthma" />
-        </div>
-        <div>
-          <label>Inducted By (SHEQ / Authorized Lead)</label>
-          <input id="inductedBy" placeholder="e.g. Sanders Mutsimba" />
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div>
-          <label>PPE & Medical Cleared</label>
-          <select id="indPpeCleared">
-            <option value="YES">YES</option>
-            <option value="PENDING">PENDING</option>
-            <option value="NO">NO</option>
-          </select>
-        </div>
-        <div>
-          <label>Roster Status</label>
-          <select id="indStatus">
-            <option value="Active">Active</option>
-            <option value="Restricted">Restricted</option>
-            <option value="Inactive">Inactive</option>
-          </select>
-        </div>
-      </div>
-
-      <label>QR Payload</label>
-      <input id="indQrPayload" readonly />
-
-      <label>Inductee Signature</label>
-      <canvas id="sigCanvas"></canvas>
-      <button class="btn btn-outline" type="button" onclick="clearSignature()">Clear Signature</button>
-
-      <label>Notes</label>
-      <input id="indNotes" value="Site induction, diet & medical restriction check, and emergency briefing completed" />
-
-      <div style="margin-top:8px;">
-        <button class="btn btn-primary" type="button" onclick="saveInduction()">Save & Generate QR ID</button>
-        <button class="btn btn-success" type="button" onclick="syncInductions()">Sync Inductions (<span id="unsyncedIndCount">0</span>)</button>
-        <button class="btn btn-outline" type="button" onclick="exportInductionsCSV()">Export CSV</button>
-        <button class="btn btn-outline" type="button" onclick="exportInductionsPDF()">Export PDF (w/ Signatures)</button>
-      </div>
-
-      <div class="qr-box" id="qrPreviewBox">
-        <strong>Pocket QR Badge Preview:</strong>
-        <div id="qrBadgeSummary"></div>
-        <img id="qrPreviewImg" alt="QR Code" />
-        <a id="qrDownloadLink" class="btn btn-outline" download="">Download QR PNG</a>
-      </div>
-    </div>
-
-    <table>
-      <thead>
-        <tr><th>ID</th><th>Name</th><th>Diet</th><th>Medical Restriction</th><th>Sig</th></tr>
-      </thead>
-      <tbody id="inductionTableBody"></tbody>
-    </table>
+    <div class="net-badge" id="netBadge">Checking status...</div>
   </div>
 
-  <!-- 2. VIEW TBTs & SCAN DAILY TBT ATTENDANCES -->
-  <div class="card">
-    <h2>2. View TBTs & Scan Daily TBT Attendance <span class="badge" id="tbtCountBadge">0 Scanned</span></h2>
-    <div class="grid-2">
-      <div>
-        <label>Site Name</label>
-        <input id="siteName" value="Benjamin Borrowdale Project" />
+  <!-- ==================== PAGE 1: INDUCTION REGISTER & QR ID GENERATOR ==================== -->
+  <section id="panel-induction" class="page-panel active">
+    <div class="section-card">
+      <div class="section-header">
+        <span>1. Induction Register &amp; QR ID Generator</span>
+        <span class="count-pill" id="indCountPill">0 Inducted</span>
       </div>
-      <div>
-        <label>Supervisor / Presenter Name</label>
-        <input id="supervisorName" placeholder="e.g. Farai Mpofu" />
+
+      <div class="field-gap">
+        <label for="inductionPinInput">Authorized Induction PIN (Restricted Capture)</label>
+        <div class="pin-row">
+          <input type="password" id="inductionPinInput" inputmode="numeric" placeholder="Enter induction PIN" />
+          <button type="button" class="btn" onclick="unlockInduction()">Unlock</button>
+          <button type="button" class="btn btn-light" onclick="lockInduction()">Lock</button>
+        </div>
+      </div>
+
+      <div id="inductionFormArea" class="hidden">
+        <div class="grid-2 field-gap">
+          <div>
+            <label for="indSite">Site Name</label>
+            <input type="text" id="indSite" value="Benjamin Borrowdale Project" />
+          </div>
+          <div>
+            <label for="indDate">Induction Date</label>
+            <input type="date" id="indDate" />
+          </div>
+          <div>
+            <label for="indWorkerId">Worker ID</label>
+            <input type="text" id="indWorkerId" placeholder="e.g. WRK-012" />
+          </div>
+          <div>
+            <label for="indFullName">Full Name</label>
+            <input type="text" id="indFullName" placeholder="e.g. Tendai Moyo" />
+          </div>
+          <div>
+            <label for="indSubcontractor">Subcontractor / Employer</label>
+            <input type="text" id="indSubcontractor" placeholder="e.g. Simbaredu Construction" />
+          </div>
+          <div>
+            <label for="indTrade">Trade / Role</label>
+            <input type="text" id="indTrade" placeholder="e.g. Bricklayer" />
+          </div>
+          <div>
+            <label for="indBy">Inducted By</label>
+            <input type="text" id="indBy" value="Sanders Mutsimba" />
+          </div>
+          <div>
+            <label for="indPpeFit">PPE &amp; Medical Fit Cleared</label>
+            <select id="indPpeFit">
+              <option value="YES">YES - Cleared</option>
+              <option value="NO">NO - Restricted / Hold</option>
+            </select>
+          </div>
+          <div>
+            <label for="indDiet">Special Diet Allocation</label>
+            <select id="indDiet">
+              <option value="Standard">Standard</option>
+              <option value="Vegetarian">Vegetarian</option>
+              <option value="Halal">Halal</option>
+              <option value="No Pork">No Pork</option>
+              <option value="Diabetic / Low Sugar">Diabetic / Low Sugar</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label for="indMedical">Medical Restriction</label>
+            <input type="text" id="indMedical" value="None" placeholder="None, or e.g. No working at heights" />
+          </div>
+        </div>
+
+        <div class="field-gap">
+          <label for="indNotes">Induction Notes</label>
+          <input type="text" id="indNotes" placeholder="Optional induction or dietary notes" />
+        </div>
+
+        <div class="field-gap">
+          <label>Worker Signature</label>
+          <canvas id="indSigPad" class="sig-pad"></canvas>
+          <div class="btn-bar">
+            <button type="button" class="btn btn-light" onclick="clearIndSig()">Clear Signature</button>
+            <button type="button" class="btn" onclick="saveInductionRecord()">Save &amp; Generate QR ID</button>
+            <button type="button" class="btn" onclick="syncInductions()">Sync Inductions (<span id="indPendingCount">0</span>)</button>
+          </div>
+        </div>
+
+        <div id="qrResultCard" class="qr-card hidden">
+          <div id="qrResultTitle" style="font-weight:700; margin-bottom:4px;"></div>
+          <div id="qrResultPayload" style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;"></div>
+          <img id="qrResultImg" alt="Pocket Worker QR ID" />
+          <div style="margin-top:10px;">
+            <a id="qrDownloadBtn" class="btn" download="worker-qr.png">Download Pocket QR PNG</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Diet</th>
+              <th>Medical Restriction</th>
+              <th>Sig</th>
+            </tr>
+          </thead>
+          <tbody id="inductionTableBody">
+            <tr><td colspan="5" style="color:var(--muted);">No inductions recorded in this session yet.</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
+  </section>
 
-    <label>Select Active TBT Topic (Read-Only)</label>
-    <select id="tbtSelect" onchange="loadSelectedScript()">
-      <option value="">-- Loading TBT topics... --</option>
-    </select>
-
-    <label>TBT Briefing Script</label>
-    <textarea id="tbtScript" rows="4" readonly placeholder="Select a TBT topic above to view the read-only script..."></textarea>
-
-    <label>Worker Questions / Observations</label>
-    <textarea id="workerFeedback" rows="2" placeholder="Record worker concerns or PPE requests..."></textarea>
-
-    <div style="margin-top:8px;">
-      <button class="btn btn-primary" type="button" onclick="startScanner('TBT')">Scan TBT Attendance</button>
-      <button class="btn btn-warn" type="button" onclick="stopScanner()">Stop Camera</button>
-      <button class="btn btn-success" type="button" onclick="syncAttendance()">Sync TBT (<span id="unsyncedAttCount">0</span>)</button>
-      <button class="btn btn-outline" type="button" onclick="exportTbtPDF()">Export TBT PDF</button>
-      <button class="btn btn-outline" type="button" onclick="exportTbtCSV()">Export TBT CSV</button>
-      <button class="btn btn-outline" type="button" onclick="clearTbtSession()">New TBT Session</button>
-    </div>
-
-    <div style="margin-top:8px; display:flex; gap:6px;">
-      <input id="manualTbtInput" placeholder="Manual TBT entry: WRK-001|Name|Subcontractor|Trade" />
-      <button class="btn btn-outline" type="button" onclick="addManual('TBT')">Add</button>
-    </div>
-
-    <table>
-      <thead>
-        <tr><th>ID</th><th>Name</th><th>Subcontractor</th><th>Time</th></tr>
-      </thead>
-      <tbody id="tbtTableBody"></tbody>
-    </table>
-  </div>
-
-  <!-- 3. DSTI CHECKLIST, TASK INSTRUCTION, ATTENDEE SCAN & SHEQ QR SIGNOFF -->
-  <div class="card">
-    <h2>3. Daily Supervisors Task Instruction (DSTI) & Signoff <span class="badge" id="dstiCountBadge">0 Attendees</span></h2>
-
-    <div class="grid-2">
-      <div>
-        <label>Department</label>
-        <input id="dstiDept" placeholder="e.g. Civil / Structural" />
+  <!-- ==================== PAGE 2: VIEW TBTS & SCAN DAILY TBT ATTENDANCE ==================== -->
+  <section id="panel-tbt" class="page-panel">
+    <div class="section-card">
+      <div class="section-header">
+        <span>2. View TBTs &amp; Scan Daily TBT Attendance</span>
+        <span class="count-pill" id="tbtScannedPill">0 Scanned</span>
       </div>
-      <div>
-        <label>Area</label>
-        <input id="dstiArea" placeholder="e.g. Hillside Cluster Units 1-4" />
+
+      <div class="grid-2 field-gap">
+        <div>
+          <label for="tbtSite">Site Name</label>
+          <input type="text" id="tbtSite" value="Benjamin Borrowdale Project" />
+        </div>
+        <div>
+          <label for="tbtSupervisor">Supervisor / Presenter Name</label>
+          <input type="text" id="tbtSupervisor" placeholder="e.g. Farai Mpofu" />
+        </div>
       </div>
-    </div>
 
-    <div class="grid-2">
-      <div>
-        <label>Checklist Ref</label>
-        <input id="dstiChecklistRef" value="DSTI-CHK-01" />
+      <div class="field-gap">
+        <label for="tbtTopicSelect">Select Active TBT Topic (Read-Only)</label>
+        <select id="tbtTopicSelect" onchange="onSelectTbtTopic()">
+          <option value="">-- Choose TBT Topic --</option>
+        </select>
       </div>
-      <div>
-        <label>Date</label>
-        <input id="dstiDate" type="date" />
+
+      <div class="field-gap">
+        <label for="tbtScriptArea">TBT Briefing Script</label>
+        <textarea id="tbtScriptArea" readonly placeholder="Select a TBT topic above to view the read-only script..."></textarea>
       </div>
-    </div>
 
-    <h3>15-Point DSTI Checklist (To Standard: YES / NO, Corrective Measures, Time)</h3>
-    <table>
-      <thead>
-        <tr><th>#</th><th>Description</th><th>Standard</th><th>Corrective Measures</th><th>Time</th></tr>
-      </thead>
-      <tbody id="dstiChecklistBody"></tbody>
-    </table>
-
-    <label>Tasks</label>
-    <textarea id="dstiTasks" rows="2" placeholder="Describe daily tasks assigned..."></textarea>
-
-    <label>Hazards</label>
-    <textarea id="dstiHazards" rows="2" placeholder="List identified hazards..."></textarea>
-
-    <label>Precautions</label>
-    <textarea id="dstiPrecautions" rows="2" placeholder="List required precautions..."></textarea>
-
-    <h3>Foreman / Supervisor & SHE Officer / Rep Signoff (Scan QR or Enter Signoff)</h3>
-    <div class="grid-2">
-      <div>
-        <label>Foreman / Supervisor Name</label>
-        <input id="dstiSupName" placeholder="Print Name" />
-        <label>Foreman / Supervisor QR / Signature Signoff</label>
-        <input id="dstiSupSignoff" placeholder="Scanned QR / Signoff token" />
-        <button class="btn btn-outline" type="button" onclick="startScanner('SUP_SIGNOFF')">Scan Supervisor QR Signoff</button>
+      <div class="field-gap">
+        <label for="tbtFeedbackArea">Worker Questions / Observations</label>
+        <textarea id="tbtFeedbackArea" placeholder="Record worker concerns or PPE requests..."></textarea>
       </div>
-      <div>
-        <label>SHE Officer / Rep Name</label>
-        <input id="dstiSheName" placeholder="Print Name" />
-        <label>SHE Officer / Rep QR / Signature Signoff</label>
-        <input id="dstiSheSignoff" placeholder="Scanned QR / Signoff token" />
-        <button class="btn btn-outline" type="button" onclick="startScanner('SHE_SIGNOFF')">Scan SHE Officer QR Signoff</button>
+
+      <div class="btn-bar">
+        <button type="button" class="btn" onclick="startCamera('tbt')">Scan TBT Attendance</button>
+        <button type="button" class="btn btn-danger" onclick="stopCamera()">Stop Camera</button>
+        <button type="button" class="btn" onclick="syncTbtAttendance()">Sync TBT (<span id="tbtSyncCount">0</span>)</button>
+        <button type="button" class="btn btn-light" onclick="exportTbtPdf()">Export TBT PDF</button>
+        <button type="button" class="btn btn-light" onclick="exportTbtCsv()">Export TBT CSV</button>
+        <button type="button" class="btn btn-light" onclick="newTbtSession()">New TBT Session</button>
+      </div>
+
+      <div id="tbtCameraBox" class="scanner-box hidden"></div>
+
+      <div class="pin-row field-gap">
+        <input type="text" id="tbtManualInput" placeholder="Manual TBT entry: WRK-001|Name|Subcontractor|Trade" />
+        <button type="button" class="btn btn-light" onclick="addManualTbt()">Add</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Subcontractor</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="tbtTableBody">
+            <tr><td colspan="4" style="color:var(--muted);">No scanned attendance yet.</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
+  </section>
 
-    <h3>DSTI Attendance Register (Indu No., Name, Subcontractor/Trade, Time)</h3>
-    <button class="btn btn-primary" type="button" onclick="startScanner('DSTI')">Scan DSTI Attendees</button>
-    <button class="btn btn-warn" type="button" onclick="stopScanner()">Stop Camera</button>
-    <button class="btn btn-success" type="button" onclick="syncDSTI()">Sync DSTI Record</button>
-    <button class="btn btn-outline" type="button" onclick="exportDstiPDF()">Export DSTI PDF</button>
+  <!-- ==================== PAGE 3: DAILY SUPERVISORS TASK INSTRUCTION (DSTI) & SIGNOFF ==================== -->
+  <section id="panel-dsti" class="page-panel">
+    <div class="section-card">
+      <div class="section-header">
+        <span>3. Daily Supervisors Task Instruction (DSTI) &amp; Signoff</span>
+        <span class="count-pill" id="dstiAttendeesPill">0 Attendees</span>
+      </div>
 
-    <div style="margin-top:8px; display:flex; gap:6px;">
-      <input id="manualDstiInput" placeholder="Manual DSTI attendee: WRK-001|Name|Subcontractor|Trade" />
-      <button class="btn btn-outline" type="button" onclick="addManual('DSTI')">Add Attendee</button>
+      <div class="grid-2 field-gap">
+        <div>
+          <label for="dstiDept">Department</label>
+          <input type="text" id="dstiDept" placeholder="e.g. Civil / Structural" />
+        </div>
+        <div>
+          <label for="dstiArea">Area</label>
+          <input type="text" id="dstiArea" placeholder="e.g. Hillside Cluster Units 1-4" />
+        </div>
+        <div>
+          <label for="dstiSite">Site Name</label>
+          <input type="text" id="dstiSite" value="Benjamin Borrowdale Project" />
+        </div>
+        <div>
+          <label for="dstiRef">Checklist Ref</label>
+          <input type="text" id="dstiRef" value="SIMBA-DSTI-15PT" />
+        </div>
+      </div>
+
+      <div class="field-gap">
+        <label>15-Point Pre-Task Checklist</label>
+        <div id="dstiChecklistBox"></div>
+      </div>
+
+      <div class="grid-3 field-gap">
+        <div>
+          <label for="dstiTasks">Planned Tasks</label>
+          <textarea id="dstiTasks" placeholder="Tasks for today's shift..."></textarea>
+        </div>
+        <div>
+          <label for="dstiHazards">Hazards Identified</label>
+          <textarea id="dstiHazards" placeholder="Terrain, heights, lifting, plant..."></textarea>
+        </div>
+        <div>
+          <label for="dstiControls">Control Measures</label>
+          <textarea id="dstiControls" placeholder="Barricades, PPE, spotters, permits..."></textarea>
+        </div>
+      </div>
+
+      <div class="btn-bar">
+        <button type="button" class="btn" onclick="startCamera('dsti')">Scan Crew QR</button>
+        <button type="button" class="btn btn-danger" onclick="stopCamera()">Stop Camera</button>
+      </div>
+      <div id="dstiCameraBox" class="scanner-box hidden"></div>
+
+      <div class="pin-row field-gap">
+        <input type="text" id="dstiManualInput" placeholder="Manual crew entry: WRK-002|Name|Subcontractor|Trade" />
+        <button type="button" class="btn btn-light" onclick="addManualDsti()">Add Crew</button>
+      </div>
+
+      <div class="table-wrap field-gap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Subcontractor</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="dstiTableBody">
+            <tr><td colspan="4" style="color:var(--muted);">No DSTI crew scanned yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2 field-gap">
+        <div>
+          <label for="dstiForemanSign">Foreman / Supervisor Signoff (QR or Name)</label>
+          <div class="pin-row">
+            <input type="text" id="dstiForemanSign" placeholder="Scan or enter Foreman signoff" />
+            <button type="button" class="btn btn-light" onclick="startCamera('foreman')">Scan QR</button>
+          </div>
+        </div>
+        <div>
+          <label for="dstiSheqSign">SHE Officer / Rep Signoff (QR or Name)</label>
+          <div class="pin-row">
+            <input type="text" id="dstiSheqSign" placeholder="Scan or enter SHEQ signoff" />
+            <button type="button" class="btn btn-light" onclick="startCamera('sheq')">Scan QR</button>
+          </div>
+        </div>
+      </div>
+      <div id="signoffCameraBox" class="scanner-box hidden"></div>
+
+      <div class="btn-bar">
+        <button type="button" class="btn" onclick="submitDstiRecord()">Save &amp; Sync DSTI</button>
+        <button type="button" class="btn btn-light" onclick="syncQueuedDsti()">Sync Queued DSTIs (<span id="dstiQueueBadge">0</span>)</button>
+      </div>
     </div>
+  </section>
 
-    <table>
-      <thead>
-        <tr><th>Indu No.</th><th>Name</th><th>Subcontractor / Trade</th><th>Time</th></tr>
-      </thead>
-      <tbody id="dstiAttendeesBody"></tbody>
-    </table>
-  </div>
-
-  <!-- SHARED CAMERA & ALERT BANNER -->
-  <div class="card" id="scannerCard">
-    <h2>Camera Scanner</h2>
-    <div id="scanBanner"></div>
-    <div id="reader"></div>
-  </div>
+</div>
 
 <script>
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwE-Xj5EIXh3qA3BWbSOMy7Psq2x40OuwyILR1IowrtCWo2NlZUgPYNDuSFnc7dArqR/exec";
   const INDUCTION_PIN = "2026";
   const SERVER_INDUCTION_CODE = "SIMBA-IND-2026";
 
-  const DSTI_ITEMS = [
-    "Excavations barricaded & Valid Permits",
-    "Work area cleaned (End & start of each shift)",
-    "Electrical equipment",
-    "Machine guarding adequate",
-    "Safe access & egress to all working areas",
-    "Scaffolding tagged and safe for use",
-    "P.P.E (Utilized & available)",
-    "Lifelines erected for elevated work.",
-    "Double lanyards issued and used correctly",
-    "Solid barricading & covers (Openings/edges)",
-    "Lifting/rigging operations & equipment",
-    "Confined space permits",
-    "Hot work permits",
-    "Electrical/Mechanical (Lock-out)",
-    "No overhead work allowed"
+  const DSTI_15_POINTS = [
+    "1. Induction & PPE compliance verified for all crew members",
+    "2. Work zone demarcated, barricaded & warning signs posted",
+    "3. Slope stability, trench walls & excavations inspected",
+    "4. Scaffolding, ladders & working platforms safe & tagged",
+    "5. Fall arrest / height protection inspected & anchored",
+    "6. Hand & power tools inspected with guards intact",
+    "7. Lifting equipment, slings & rigging certified & checked",
+    "8. Mobile plant / vehicle routes & spotters assigned",
+    "9. Hazardous substances / fuel stored safely & SDS available",
+    "10. Housekeeping clear of trip/slip & rebar hazards",
+    "11. Firefighting & first-aid equipment accessible",
+    "12. Underground / overhead services checked prior to work",
+    "13. Permit-to-work conditions verified where required",
+    "14. Crew fitness for duty & medical restrictions checked",
+    "15. Emergency response & muster point briefed to crew"
   ];
 
-  let weeklyScripts = [];
-  let inductionRecords = JSON.parse(localStorage.getItem("sheq_inductions") || "[]");
-  let tbtRecords = JSON.parse(localStorage.getItem("sheq_scans") || "[]");
-  let dstiAttendees = JSON.parse(localStorage.getItem("sheq_dsti_attendees") || "[]");
-  let unlockedInductionCode = sessionStorage.getItem("sheq_ind_code") || "";
+  let tbtList = [];
+  let inductionHistory = JSON.parse(localStorage.getItem("bb_ind_history") || "[]");
+  let pendingInductions = JSON.parse(localStorage.getItem("bb_ind_pending") || "[]");
+  let tbtAttendance = JSON.parse(localStorage.getItem("bb_tbt_att") || "[]");
+  let pendingAttendance = JSON.parse(localStorage.getItem("bb_att_pending") || "[]");
+  let dstiAttendance = JSON.parse(localStorage.getItem("bb_dsti_att") || "[]");
+  let pendingDsti = JSON.parse(localStorage.getItem("bb_dsti_pending") || "[]");
 
   let html5QrCode = null;
-  let scanMode = "TBT"; // TBT | DSTI | SUP_SIGNOFF | SHE_SIGNOFF
-  let lastScannedCode = "";
-  let lastScanTime = 0;
+  let activeScanTarget = null;
 
-  const todayStr = new Date().toISOString().split("T")[0];
-  document.getElementById("indDate").value = todayStr;
-  document.getElementById("dstiDate").value = todayStr;
-
-  function renderDstiChecklist() {
-    const tbody = document.getElementById("dstiChecklistBody");
-    tbody.innerHTML = DSTI_ITEMS.map((item, idx) => `
-      <tr class="chk-row">
-        <td>${idx + 1}</td>
-        <td>${item}</td>
-        <td>
-          <select id="chkStd_${idx}">
-            <option value="YES">YES</option>
-            <option value="NO">NO</option>
-            <option value="N/A">N/A</option>
-          </select>
-        </td>
-        <td><input id="chkCorr_${idx}" placeholder="Corrective action" /></td>
-        <td><input id="chkTime_${idx}" placeholder="HH:MM" style="width:68px;" /></td>
-      </tr>
-    `).join("");
+  function switchPage(panelId, btnEl) {
+    stopCamera();
+    document.querySelectorAll(".page-panel").forEach(panel => {
+      panel.classList.toggle("active", panelId === "panel-all" || panel.id === panelId);
+    });
+    document.querySelectorAll(".nav-btn").forEach(btn => btn.classList.remove("active"));
+    if (btnEl) btnEl.classList.add("active");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function getDstiChecklistData() {
-    return DSTI_ITEMS.map((description, idx) => ({
-      description,
-      toStandard: document.getElementById(`chkStd_${idx}`).value,
-      correctiveMeasures: document.getElementById(`chkCorr_${idx}`).value.trim(),
-      time: document.getElementById(`chkTime_${idx}`).value.trim()
-    }));
+  window.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("indDate").value = new Date().toISOString().split("T")[0];
+    buildDstiChecklist();
+    setupSignaturePad();
+    renderInductionTable();
+    renderTbtTable();
+    renderDstiTable();
+    refreshCounters();
+    updateNetBadge();
+    loadWeeklyTbts();
+  });
+
+  window.addEventListener("online", updateNetBadge);
+  window.addEventListener("offline", updateNetBadge);
+
+  function updateNetBadge() {
+    document.getElementById("netBadge").textContent = navigator.onLine ? "Online" : "Offline Mode";
   }
 
-  function applyInductionLockState() {
-    const open = Boolean(unlockedInductionCode);
-    document.getElementById("inductionPanel").style.display = open ? "block" : "none";
-    document.getElementById("inductionLockBar").style.display = open ? "none" : "block";
+  function refreshCounters() {
+    document.getElementById("indCountPill").textContent = `${inductionHistory.length} Inducted`;
+    document.getElementById("indPendingCount").textContent = pendingInductions.length;
+    document.getElementById("tbtScannedPill").textContent = `${tbtAttendance.length} Scanned`;
+    document.getElementById("tbtSyncCount").textContent = tbtAttendance.length + pendingAttendance.length;
+    document.getElementById("dstiAttendeesPill").textContent = `${dstiAttendance.length} Attendees`;
+    document.getElementById("dstiQueueBadge").textContent = pendingDsti.length;
   }
 
+  // ==================== WEEKLY TBTS ====================
+  async function loadWeeklyTbts() {
+    const cached = JSON.parse(localStorage.getItem("bb_cached_tbts") || "[]");
+    if (cached.length) populateTbts(cached);
+
+    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(SCRIPT_URL, { signal: controller.signal });
+      clearTimeout(timer);
+      const data = await res.json();
+      if (Array.isArray(data.scripts) && data.scripts.length) {
+        localStorage.setItem("bb_cached_tbts", JSON.stringify(data.scripts));
+        populateTbts(data.scripts);
+      }
+    } catch (e) {
+      // Fall back silently to cached TBT list
+    }
+  }
+
+  function populateTbts(scripts) {
+    tbtList = scripts;
+    const sel = document.getElementById("tbtTopicSelect");
+    sel.innerHTML = '<option value="">-- Choose TBT Topic --</option>';
+    scripts.forEach((item, idx) => {
+      const opt = document.createElement("option");
+      opt.value = idx;
+      opt.textContent = `${item.week ? "[" + item.week + "] " : ""}${item.title || item.id}`;
+      sel.appendChild(opt);
+    });
+  }
+
+  function onSelectTbtTopic() {
+    const idx = document.getElementById("tbtTopicSelect").value;
+    const area = document.getElementById("tbtScriptArea");
+    area.value = (idx !== "" && tbtList[idx]) ? (tbtList[idx].script || "") : "";
+  }
+
+  // ==================== INDUCTION & QR ====================
   function unlockInduction() {
-    if (document.getElementById("inductionPinInput").value.trim() !== INDUCTION_PIN) {
-      alert("Invalid induction PIN.");
+    const entered = document.getElementById("inductionPinInput").value.trim();
+    if (entered !== INDUCTION_PIN) {
+      alert("Invalid Induction PIN.");
       return;
     }
-    unlockedInductionCode = SERVER_INDUCTION_CODE;
-    sessionStorage.setItem("sheq_ind_code", unlockedInductionCode);
-    document.getElementById("inductionPinInput").value = "";
-    applyInductionLockState();
+    document.getElementById("inductionFormArea").classList.remove("hidden");
   }
 
   function lockInduction() {
-    unlockedInductionCode = "";
-    sessionStorage.removeItem("sheq_ind_code");
-    applyInductionLockState();
+    document.getElementById("inductionPinInput").value = "";
+    document.getElementById("inductionFormArea").classList.add("hidden");
   }
 
-  function cleanPipe(v) { return (v || "").replace(/\|/g, "/").trim(); }
-  function getNextWorkerId() { return `WRK-${String(1 + inductionRecords.length).padStart(3, "0")}`; }
-
-  function updateLivePayload() {
-    const id = getNextWorkerId();
-    document.getElementById("indWorkerId").value = id;
-    const name = cleanPipe(document.getElementById("indFullName").value) || "Worker Name";
-    const sub = cleanPipe(document.getElementById("indSubcontractor").value) || "Main Contractor";
-    const trade = cleanPipe(document.getElementById("indTrade").value) || "General";
-    document.getElementById("indQrPayload").value = `${id}|${name}|${sub}|${trade}`;
-  }
-
-  const canvas = document.getElementById("sigCanvas");
-  const ctx = canvas.getContext("2d");
-  ctx.lineWidth = 2.2;
-  ctx.lineCap = "round";
-  let drawing = false, hasSignature = false;
-
-  function getCanvasPos(e) {
-    const rect = canvas.getBoundingClientRect();
-    const cx = e.touches ? e.touches[0].clientX : e.clientX;
-    const cy = e.touches ? e.touches[0].clientY : e.clientY;
-    return {
-      x: ((cx - rect.left) / rect.width) * canvas.width,
-      y: ((cy - rect.top) / rect.height) * canvas.height
+  let sigCanvas, sigCtx, isDrawing = false, sigHasStrokes = false;
+  function setupSignaturePad() {
+    sigCanvas = document.getElementById("indSigPad");
+    sigCtx = sigCanvas.getContext("2d");
+    const resizeCanvas = () => {
+      const ratio = Math.max(window.devicePixelRatio || 1, 1);
+      const w = sigCanvas.offsetWidth || 400;
+      const h = sigCanvas.offsetHeight || 125;
+      sigCanvas.width = w * ratio;
+      sigCanvas.height = h * ratio;
+      sigCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      sigCtx.lineWidth = 2;
+      sigCtx.lineCap = "round";
+      sigCtx.strokeStyle = "#0f172a";
     };
+    resizeCanvas();
+
+    const point = (e) => {
+      const r = sigCanvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return { x: t.clientX - r.left, y: t.clientY - r.top };
+    };
+    const down = (e) => { isDrawing = true; sigHasStrokes = true; const p = point(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); };
+    const move = (e) => { if (!isDrawing) return; e.preventDefault(); const p = point(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); };
+    const up = () => { isDrawing = false; };
+
+    sigCanvas.addEventListener("mousedown", down);
+    sigCanvas.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+    sigCanvas.addEventListener("touchstart", down, { passive: false });
+    sigCanvas.addEventListener("touchmove", move, { passive: false });
+    sigCanvas.addEventListener("touchend", up);
   }
 
-  canvas.addEventListener("pointerdown", (e) => {
-    drawing = true;
-    hasSignature = true;
-    const p = getCanvasPos(e);
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-  });
-  canvas.addEventListener("pointermove", (e) => {
-    if (!drawing) return;
-    const p = getCanvasPos(e);
-    ctx.lineTo(p.x, p.y);
-    ctx.stroke();
-  });
-  window.addEventListener("pointerup", () => { drawing = false; });
-
-  function clearSignature() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    hasSignature = false;
+  function clearIndSig() {
+    sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+    sigHasStrokes = false;
   }
 
-  function saveInduction() {
-    const fullName = cleanPipe(document.getElementById("indFullName").value);
-    if (!fullName) { alert("Enter full name first."); return; }
-    const workerId = getNextWorkerId();
-    const subcontractor = cleanPipe(document.getElementById("indSubcontractor").value) || "Main Contractor";
-    const trade = cleanPipe(document.getElementById("indTrade").value) || "General";
-    const specialDiet = document.getElementById("indDiet").value;
-    const medicalRestrictions = document.getElementById("indMedical").value.trim() || "None";
+  function saveInductionRecord() {
+    const workerId = document.getElementById("indWorkerId").value.trim();
+    const fullName = document.getElementById("indFullName").value.trim();
+    const subcontractor = document.getElementById("indSubcontractor").value.trim();
+    const trade = document.getElementById("indTrade").value.trim();
+
+    if (!workerId || !fullName || !subcontractor || !trade) {
+      alert("Enter Worker ID, Full Name, Subcontractor, and Trade.");
+      return;
+    }
+
     const qrPayload = `${workerId}|${fullName}|${subcontractor}|${trade}`;
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data=${encodeURIComponent(qrPayload)}`;
-    const signatureDataUrl = hasSignature ? canvas.toDataURL("image/png") : "";
-
     const rec = {
-      inductionId: `IND-${String(inductionRecords.length + 1).padStart(3, "0")}`,
-      inductionDate: document.getElementById("indDate").value || todayStr,
-      site: document.getElementById("siteName").value,
+      inductionDate: document.getElementById("indDate").value,
+      site: document.getElementById("indSite").value.trim(),
       workerId,
       fullName,
       subcontractor,
       trade,
-      specialDiet,
-      medicalRestrictions,
-      inductedBy: document.getElementById("inductedBy").value || "SHEQ Officer",
-      ppeMedicalCleared: document.getElementById("indPpeCleared").value,
-      status: document.getElementById("indStatus").value,
+      inductedBy: document.getElementById("indBy").value.trim(),
+      ppeMedicalCleared: document.getElementById("indPpeFit").value,
+      specialDiet: document.getElementById("indDiet").value,
+      medicalRestrictions: document.getElementById("indMedical").value.trim() || "None",
+      status: "Active",
       qrPayload,
-      qrUrl,
-      signatureDataUrl,
-      notes: document.getElementById("indNotes").value,
-      synced: false
+      signatureDataUrl: sigHasStrokes ? sigCanvas.toDataURL("image/png") : "",
+      notes: document.getElementById("indNotes").value.trim()
     };
 
-    inductionRecords.unshift(rec);
-    localStorage.setItem("sheq_inductions", JSON.stringify(inductionRecords));
+    inductionHistory.unshift(rec);
+    pendingInductions.push(rec);
+    localStorage.setItem("bb_ind_history", JSON.stringify(inductionHistory));
+    localStorage.setItem("bb_ind_pending", JSON.stringify(pendingInductions));
 
-    document.getElementById("qrPreviewBox").style.display = "block";
-    document.getElementById("qrBadgeSummary").textContent = `${workerId} — ${fullName} | Diet: ${specialDiet} | Med: ${medicalRestrictions}`;
-    document.getElementById("qrPreviewImg").src = qrUrl;
-    const dl = document.getElementById("qrDownloadLink");
+    renderInductionTable();
+    refreshCounters();
+
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(qrPayload)}`;
+    document.getElementById("qrResultTitle").textContent = `${fullName} (${workerId})`;
+    document.getElementById("qrResultPayload").textContent = qrPayload;
+    document.getElementById("qrResultImg").src = qrUrl;
+    const dl = document.getElementById("qrDownloadBtn");
     dl.href = qrUrl;
-    dl.download = `${workerId}_${fullName.replace(/\s+/g, "_")}.png`;
+    dl.download = `${workerId}_${fullName.replace(/\s+/g, "_")}_QR.png`;
+    document.getElementById("qrResultCard").classList.remove("hidden");
 
-    document.getElementById("indFullName").value = "";
-    document.getElementById("indTrade").value = "";
-    document.getElementById("indMedical").value = "None";
-    clearSignature();
-    updateLivePayload();
-    renderInductions();
+    if (navigator.onLine) syncInductions();
   }
 
-  function renderInductions() {
-    document.getElementById("inductedBadge").textContent = `${inductionRecords.length} Inducted`;
-    document.getElementById("unsyncedIndCount").textContent = inductionRecords.filter(r => !r.synced).length;
-    document.getElementById("inductionTableBody").innerHTML = inductionRecords.map(r => `
+  function renderInductionTable() {
+    const tbody = document.getElementById("inductionTableBody");
+    if (!inductionHistory.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No inductions recorded in this session yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = inductionHistory.map(r => `
       <tr>
-        <td>${r.workerId}</td>
-        <td>${r.fullName}</td>
-        <td>${r.specialDiet || "Standard Diet"}</td>
-        <td>${r.medicalRestrictions || "None"}</td>
-        <td>${r.signatureDataUrl ? `<img class="sig-thumb" src="${r.signatureDataUrl}" alt="Sig" />` : "—"}</td>
+        <td>${escapeHtml(r.workerId)}</td>
+        <td>${escapeHtml(r.fullName)}</td>
+        <td>${escapeHtml(r.specialDiet)}</td>
+        <td>${escapeHtml(r.medicalRestrictions)}</td>
+        <td>${r.signatureDataUrl ? "Yes" : "No"}</td>
       </tr>
     `).join("");
   }
 
   async function syncInductions() {
-    const unsynced = inductionRecords.filter(r => !r.synced);
-    if (!unsynced.length) { alert("All induction records already synced."); return; }
-    try {
-      for (const item of unsynced) {
-        await fetch(SCRIPT_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "induct",
-            inductionCode: unlockedInductionCode || SERVER_INDUCTION_CODE,
-            induction: item
-          })
-        });
-        item.synced = true;
-      }
-      localStorage.setItem("sheq_inductions", JSON.stringify(inductionRecords));
-      renderInductions();
-      alert(`Synced ${unsynced.length} induction record(s).`);
-    } catch (e) {
-      alert("Offline: induction records remain saved locally.");
+    if (!pendingInductions.length) {
+      alert("No pending inductions to sync.");
+      return;
     }
+    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) {
+      alert("Paste your Google Apps Script /exec URL into SCRIPT_URL first.");
+      return;
+    }
+    const left = [];
+    for (const item of pendingInductions) {
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "induct", inductionCode: SERVER_INDUCTION_CODE, induction: item })
+        });
+        const data = await res.json();
+        if (!data.ok) left.push(item);
+      } catch (e) {
+        left.push(item);
+      }
+    }
+    pendingInductions = left;
+    localStorage.setItem("bb_ind_pending", JSON.stringify(pendingInductions));
+    refreshCounters();
+    alert(left.length === 0 ? "Inductions synced to Google Sheet." : `${left.length} induction(s) still queued offline.`);
   }
 
-  function exportInductionsCSV() {
-    if (!inductionRecords.length) return;
-    const headers = ["Induction_ID","Induction_Date","Site","Worker_ID","Full_Name","Subcontractor","Trade","Special_Diet","Medical_Restrictions","Inducted_By","PPE_Medical_Cleared","Status","QR_Payload","Notes"];
-    const rows = inductionRecords.map(r => [r.inductionId,r.inductionDate,r.site,r.workerId,r.fullName,r.subcontractor,r.trade,r.specialDiet,r.medicalRestrictions,r.inductedBy,r.ppeMedicalCleared,r.status,r.qrPayload,r.notes]);
-    const csv = "\uFEFF" + [headers, ...rows].map(e => e.map(v => `"${String(v || "").replace(/"/g,'""')}"`).join(",")).join("\r\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-    a.download = `Induction_Register_${todayStr}.csv`;
-    a.click();
+  // ==================== CAMERA & ATTENDANCE ====================
+  function parseQrText(raw) {
+    const p = raw.split("|").map(s => s.trim());
+    return {
+      workerId: p[0] || "UNKNOWN",
+      fullName: p[1] || raw,
+      subcontractor: p[2] || "General",
+      trade: p[3] || "Worker"
+    };
   }
 
-  function exportInductionsPDF() {
-    if (!inductionRecords.length) return;
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    doc.setFontSize(12);
-    doc.text("SITE INDUCTION, DIET & MEDICAL RESTRICTION REGISTER", 14, 14);
-    doc.autoTable({
-      startY: 20,
-      head: [["ID", "Name", "Diet", "Medical Restriction", "Signature"]],
-      body: [...inductionRecords].reverse().map(r => [r.workerId, r.fullName, r.specialDiet, r.medicalRestrictions, ""]),
-      styles: { fontSize: 8, minCellHeight: 13 },
-      headStyles: { fillColor: [21, 107, 84] },
-      didDrawCell: (data) => {
-        if (data.section === "body" && data.column.index === 4) {
-          const rec = [...inductionRecords].reverse()[data.row.index];
-          if (rec && rec.signatureDataUrl) {
-            doc.addImage(rec.signatureDataUrl, "PNG", data.cell.x + 2, data.cell.y + 2, 24, 9);
+  async function stopCamera() {
+    if (html5QrCode) {
+      try { await html5QrCode.stop(); } catch (e) {}
+      html5QrCode = null;
+      activeScanTarget = null;
+    }
+    ["tbtCameraBox", "dstiCameraBox", "signoffCameraBox"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add("hidden"); el.innerHTML = ""; }
+    });
+  }
+
+  async function startCamera(target) {
+    await stopCamera();
+    const boxMap = { tbt: "tbtCameraBox", dsti: "dstiCameraBox", foreman: "signoffCameraBox", sheq: "signoffCameraBox" };
+    const box = document.getElementById(boxMap[target]);
+    box.classList.remove("hidden");
+    activeScanTarget = target;
+
+    html5QrCode = new Html5Qrcode(box.id);
+    try {
+      await html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decoded) => {
+          if (target === "foreman") {
+            document.getElementById("dstiForemanSign").value = decoded;
+            stopCamera();
+          } else if (target === "sheq") {
+            document.getElementById("dstiSheqSign").value = decoded;
+            stopCamera();
+          } else {
+            addScannedPerson(target, decoded);
           }
         }
-      }
-    });
-    doc.save(`Induction_Register_${todayStr}.pdf`);
-  }
-
-  async function fetchWeeklyScripts() {
-    try {
-      const res = await fetch(SCRIPT_URL);
-      const data = await res.json();
-      if (data.scripts) {
-        weeklyScripts = data.scripts;
-        localStorage.setItem("cached_tbts", JSON.stringify(weeklyScripts));
-      }
-    } catch (e) {
-      weeklyScripts = JSON.parse(localStorage.getItem("cached_tbts") || "[]");
-    }
-    const sel = document.getElementById("tbtSelect");
-    sel.innerHTML = '<option value="">-- Choose TBT Topic --</option>';
-    weeklyScripts.forEach((s, i) => {
-      sel.innerHTML += `<option value="${i}">[${s.type}] ${s.week}: ${s.title}</option>`;
-    });
-  }
-
-  function loadSelectedScript() {
-    const idx = document.getElementById("tbtSelect").value;
-    document.getElementById("tbtScript").value = idx !== "" ? weeklyScripts[idx].script : "";
-  }
-
-  function startScanner(mode) {
-    scanMode = mode;
-    if (mode === "TBT" && !document.getElementById("tbtSelect").value) {
-      alert("Select a TBT topic first.");
-      return;
-    }
-    if (html5QrCode) {
-      html5QrCode.stop().then(() => { html5QrCode.clear(); launchCamera(); }).catch(() => launchCamera());
-    } else {
-      launchCamera();
+      );
+    } catch (err) {
+      alert("Camera unavailable or blocked. Use manual entry instead.");
+      await stopCamera();
     }
   }
 
-  function launchCamera() {
-    html5QrCode = new Html5Qrcode("reader");
-    html5QrCode.start(
-      { facingMode: "environment" },
-      { fps: 15, qrbox: { width: 230, height: 230 } },
-      (decodedText) => {
-        const now = Date.now();
-        if (decodedText === lastScannedCode && now - lastScanTime < 2000) return;
-        lastScannedCode = decodedText;
-        lastScanTime = now;
-        handleScan(decodedText);
-      }
-    );
-  }
-
-  function stopScanner() {
-    if (html5QrCode) {
-      html5QrCode.stop().then(() => html5QrCode.clear()).catch(() => {});
-    }
-  }
-
-  function findMedicalRestriction(workerId) {
-    const match = inductionRecords.find(r => r.workerId === workerId);
-    if (!match || !match.medicalRestrictions || match.medicalRestrictions.toLowerCase() === "none") return "";
-    return match.medicalRestrictions;
-  }
-
-  function handleScan(rawText) {
-    const parts = rawText.split("|").map(s => s.trim());
-    const workerId = parts[0] || rawText;
-    const fullName = parts[1] || "Unknown Worker";
-    const subcontractor = parts[2] || "Main Contractor";
-    const trade = parts[3] || "General";
-    const timeNow = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-
-    if (scanMode === "SUP_SIGNOFF") {
-      document.getElementById("dstiSupSignoff").value = `QR Signed (${timeNow}): ${rawText}`;
-      if (!document.getElementById("dstiSupName").value && parts[1]) document.getElementById("dstiSupName").value = parts[1];
-      showBanner(`Supervisor QR signoff recorded: ${fullName}`, false);
-      return;
-    }
-
-    if (scanMode === "SHE_SIGNOFF") {
-      document.getElementById("dstiSheSignoff").value = `QR Signed (${timeNow}): ${rawText}`;
-      if (!document.getElementById("dstiSheName").value && parts[1]) document.getElementById("dstiSheName").value = parts[1];
-      showBanner(`SHE Officer QR signoff recorded: ${fullName}`, false);
-      return;
-    }
-
-    const medNote = findMedicalRestriction(workerId);
-
-    if (scanMode === "DSTI") {
-      if (dstiAttendees.some(a => a.workerId === workerId)) {
-        showBanner(`Already in DSTI register: ${fullName} (${workerId})`, true);
-        return;
-      }
-      dstiAttendees.push({ workerId, fullName, subcontractor, trade, time: timeNow, medicalRestriction: medNote || "None" });
-      localStorage.setItem("sheq_dsti_attendees", JSON.stringify(dstiAttendees));
-      renderDstiAttendees();
-      showBanner(medNote ? `DSTI logged: ${fullName} — MEDICAL RESTRICTION: ${medNote}` : `DSTI logged: ${fullName} (${workerId})`, Boolean(medNote));
-      return;
-    }
-
-    // Default: TBT attendance
-    if (tbtRecords.some(r => r.workerId === workerId)) {
-      showBanner(`Already scanned for TBT: ${fullName} (${workerId})`, true);
-      return;
-    }
-    const idx = document.getElementById("tbtSelect").value;
-    const selected = weeklyScripts[idx] || { type: "TBT", title: "Daily TBT" };
-
-    tbtRecords.unshift({
-      timestamp: timeNow,
-      date: todayStr,
-      site: document.getElementById("siteName").value,
-      sessionType: selected.type,
-      topicTitle: selected.title,
-      workerId,
-      fullName,
-      subcontractor,
-      trade,
-      supervisor: document.getElementById("supervisorName").value || "Site Supervisor",
-      feedback: document.getElementById("workerFeedback").value || "None",
-      synced: false
-    });
-    localStorage.setItem("sheq_scans", JSON.stringify(tbtRecords));
-    renderTbtTable();
-    showBanner(medNote ? `TBT scanned: ${fullName} — MEDICAL RESTRICTION: ${medNote}` : `TBT scanned: ${fullName} (${subcontractor})`, Boolean(medNote));
-  }
-
-  function addManual(targetMode) {
-    const inputId = targetMode === "DSTI" ? "manualDstiInput" : "manualTbtInput";
-    const val = document.getElementById(inputId).value.trim();
+  function addManualTbt() {
+    const val = document.getElementById("tbtManualInput").value.trim();
     if (!val) return;
-    scanMode = targetMode;
-    handleScan(val);
-    document.getElementById(inputId).value = "";
+    addScannedPerson("tbt", val);
+    document.getElementById("tbtManualInput").value = "";
   }
 
-  function showBanner(msg, isAlert) {
-    const b = document.getElementById("scanBanner");
-    b.style.display = "block";
-    b.style.background = isAlert ? "#fef3c7" : "#dcfce7";
-    b.style.color = isAlert ? "#92400e" : "#166534";
-    b.textContent = msg;
+  function addManualDsti() {
+    const val = document.getElementById("dstiManualInput").value.trim();
+    if (!val) return;
+    addScannedPerson("dsti", val);
+    document.getElementById("dstiManualInput").value = "";
+  }
+
+  function addScannedPerson(mode, raw) {
+    const person = parseQrText(raw);
+    const list = mode === "tbt" ? tbtAttendance : dstiAttendance;
+    if (list.some(item => item.workerId === person.workerId)) {
+      alert(`${person.fullName} (${person.workerId}) is already listed.`);
+      return;
+    }
+    const now = new Date();
+    person.time = now.toTimeString().slice(0, 8);
+    person.timestamp = now.toISOString();
+    list.push(person);
+
+    if (mode === "tbt") {
+      localStorage.setItem("bb_tbt_att", JSON.stringify(tbtAttendance));
+      renderTbtTable();
+    } else {
+      localStorage.setItem("bb_dsti_att", JSON.stringify(dstiAttendance));
+      renderDstiTable();
+    }
+    refreshCounters();
+    if (navigator.vibrate) navigator.vibrate(100);
   }
 
   function renderTbtTable() {
-    document.getElementById("tbtCountBadge").textContent = `${tbtRecords.length} Scanned`;
-    document.getElementById("unsyncedAttCount").textContent = tbtRecords.filter(r => !r.synced).length;
-    document.getElementById("tbtTableBody").innerHTML = tbtRecords.map(r => `
+    const tbody = document.getElementById("tbtTableBody");
+    if (!tbtAttendance.length) {
+      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No scanned attendance yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = tbtAttendance.map(w => `
       <tr>
-        <td>${r.workerId}</td>
-        <td>${r.fullName}</td>
-        <td>${r.subcontractor}</td>
-        <td>${r.timestamp} ${r.synced ? "✓" : "⏳"}</td>
+        <td>${escapeHtml(w.workerId)}</td>
+        <td>${escapeHtml(w.fullName)}</td>
+        <td>${escapeHtml(w.subcontractor)}</td>
+        <td>${escapeHtml(w.time || "")}</td>
       </tr>
     `).join("");
   }
 
-  function renderDstiAttendees() {
-    document.getElementById("dstiCountBadge").textContent = `${dstiAttendees.length} Attendees`;
-    document.getElementById("dstiAttendeesBody").innerHTML = dstiAttendees.map(a => `
+  function renderDstiTable() {
+    const tbody = document.getElementById("dstiTableBody");
+    if (!dstiAttendance.length) {
+      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No DSTI crew scanned yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = dstiAttendance.map(w => `
       <tr>
-        <td>${a.workerId}</td>
-        <td>${a.fullName}</td>
-        <td>${a.subcontractor} / ${a.trade}</td>
-        <td>${a.time}</td>
+        <td>${escapeHtml(w.workerId)}</td>
+        <td>${escapeHtml(w.fullName)}</td>
+        <td>${escapeHtml(w.subcontractor)}</td>
+        <td>${escapeHtml(w.time || "")}</td>
       </tr>
     `).join("");
   }
 
-  async function syncAttendance() {
-    const unsynced = tbtRecords.filter(r => !r.synced);
-    if (!unsynced.length) { alert("All TBT attendance records are already synced."); return; }
-    const latestFeedback = document.getElementById("workerFeedback").value || "None";
-    unsynced.forEach(r => { r.feedback = latestFeedback; });
+  function newTbtSession() {
+    tbtAttendance = [];
+    localStorage.setItem("bb_tbt_att", "[]");
+    document.getElementById("tbtFeedbackArea").value = "";
+    renderTbtTable();
+    refreshCounters();
+  }
+
+  async function syncTbtAttendance() {
+    const idx = document.getElementById("tbtTopicSelect").value;
+    const topicTitle = (idx !== "" && tbtList[idx]) ? (tbtList[idx].title || tbtList[idx].id) : "Daily Toolbox Talk";
+    const site = document.getElementById("tbtSite").value.trim();
+    const supervisor = document.getElementById("tbtSupervisor").value.trim();
+    const feedback = document.getElementById("tbtFeedbackArea").value.trim();
+    const dateStr = new Date().toISOString().split("T")[0];
+
+    const rows = tbtAttendance.map(w => ({
+      timestamp: w.timestamp,
+      date: dateStr,
+      site,
+      sessionType: "TBT",
+      topicTitle,
+      workerId: w.workerId,
+      fullName: w.fullName,
+      subcontractor: w.subcontractor,
+      trade: w.trade,
+      supervisor,
+      feedback
+    }));
+
+    const batch = [...pendingAttendance, ...rows];
+    if (!batch.length) {
+      alert("No TBT attendance records to sync.");
+      return;
+    }
 
     try {
-      await fetch(SCRIPT_URL, {
+      const res = await fetch(SCRIPT_URL, {
         method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ records: unsynced })
+        body: JSON.stringify({ records: batch })
       });
-      tbtRecords.forEach(r => { r.synced = true; });
-      localStorage.setItem("sheq_scans", JSON.stringify(tbtRecords));
-      renderTbtTable();
-      alert(`Synced ${unsynced.length} TBT attendance record(s).`);
+      const data = await res.json();
+      if (data.ok) {
+        pendingAttendance = [];
+        localStorage.setItem("bb_att_pending", "[]");
+        tbtAttendance = [];
+        localStorage.setItem("bb_tbt_att", "[]");
+        renderTbtTable();
+        refreshCounters();
+        alert(`Synced ${batch.length} TBT record(s).`);
+      } else {
+        throw new Error("Sync failed");
+      }
     } catch (e) {
-      alert("Offline: TBT records remain saved locally.");
+      pendingAttendance = batch;
+      localStorage.setItem("bb_att_pending", JSON.stringify(pendingAttendance));
+      tbtAttendance = [];
+      localStorage.setItem("bb_tbt_att", "[]");
+      renderTbtTable();
+      refreshCounters();
+      alert("Saved TBT attendance offline for later sync.");
     }
   }
 
-  async function syncDSTI() {
-    const dstiPayload = {
-      date: document.getElementById("dstiDate").value || todayStr,
-      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      site: document.getElementById("siteName").value,
+  function exportTbtCsv() {
+    if (!tbtAttendance.length) {
+      alert("No TBT attendees to export.");
+      return;
+    }
+    const header = ["WorkerID", "FullName", "Subcontractor", "Trade", "Time"];
+    const lines = [header.join(",")].concat(
+      tbtAttendance.map(w => [w.workerId, w.fullName, w.subcontractor, w.trade, w.time || ""].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
+    );
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `TBT_Attendance_${new Date().toISOString().split("T")[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportTbtPdf() {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      alert("PDF library not loaded yet.");
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const site = document.getElementById("tbtSite").value.trim();
+    const sup = document.getElementById("tbtSupervisor").value.trim();
+    doc.setFontSize(14);
+    doc.text("Toolbox Talk Attendance Register", 14, 16);
+    doc.setFontSize(10);
+    doc.text(`Site: ${site} | Presenter: ${sup} | Date: ${new Date().toISOString().split("T")[0]}`, 14, 23);
+
+    const body = tbtAttendance.map((w, i) => [i + 1, w.workerId, w.fullName, w.subcontractor, w.time || ""]);
+    if (typeof doc.autoTable === "function") {
+      doc.autoTable({ startY: 28, head: [["#", "ID", "Name", "Subcontractor", "Time"]], body });
+    }
+    doc.save(`TBT_Attendance_${new Date().toISOString().split("T")[0]}.pdf`);
+  }
+
+  // ==================== DSTI ====================
+  function buildDstiChecklist() {
+    const box = document.getElementById("dstiChecklistBox");
+    box.innerHTML = DSTI_15_POINTS.map((labelText, idx) => `
+      <div class="dsti-item">
+        <span>${escapeHtml(labelText)}</span>
+        <select id="dsti_item_${idx}">
+          <option value="YES">YES</option>
+          <option value="NO">NO</option>
+          <option value="N/A">N/A</option>
+        </select>
+      </div>
+    `).join("");
+  }
+
+  async function submitDstiRecord() {
+    const now = new Date();
+    const foreman = document.getElementById("dstiForemanSign").value.trim();
+    const sheq = document.getElementById("dstiSheqSign").value.trim();
+
+    const record = {
+      date: now.toISOString().split("T")[0],
+      time: now.toTimeString().slice(0, 5),
+      site: document.getElementById("dstiSite").value.trim(),
       department: document.getElementById("dstiDept").value.trim(),
       area: document.getElementById("dstiArea").value.trim(),
-      checklistRef: document.getElementById("dstiChecklistRef").value.trim(),
-      checklistItems: getDstiChecklistData(),
+      checklistRef: document.getElementById("dstiRef").value.trim(),
+      checklistItems: DSTI_15_POINTS.map((q, i) => ({
+        item: q,
+        status: document.getElementById(`dsti_item_${i}`).value
+      })),
       tasks: document.getElementById("dstiTasks").value.trim(),
       hazards: document.getElementById("dstiHazards").value.trim(),
-      precautions: document.getElementById("dstiPrecautions").value.trim(),
-      foremanName: document.getElementById("dstiSupName").value.trim(),
-      foremanQrSignoff: document.getElementById("dstiSupSignoff").value.trim() || "Manual Entry",
-      sheqName: document.getElementById("dstiSheName").value.trim(),
-      sheqQrSignoff: document.getElementById("dstiSheSignoff").value.trim() || "Manual Entry",
-      attendeeCount: dstiAttendees.length
+      precautions: document.getElementById("dstiControls").value.trim(),
+      foremanName: foreman,
+      foremanQrSignoff: foreman,
+      sheqName: sheq,
+      sheqQrSignoff: sheq,
+      attendeeCount: dstiAttendance.length
     };
 
-    localStorage.setItem("sheq_last_dsti", JSON.stringify(dstiPayload));
-    try {
-      await fetch(SCRIPT_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "dsti", dsti: dstiPayload })
-      });
-      alert("DSTI record synced to Google Sheets.");
-    } catch (e) {
-      alert("Offline: DSTI record saved locally.");
+    const crewRows = dstiAttendance.map(w => ({
+      timestamp: w.timestamp,
+      date: record.date,
+      site: record.site,
+      sessionType: "DSTI",
+      topicTitle: `${record.department} - ${record.area}`,
+      workerId: w.workerId,
+      fullName: w.fullName,
+      subcontractor: w.subcontractor,
+      trade: w.trade,
+      supervisor: foreman,
+      feedback: ""
+    }));
+
+    pendingAttendance.push(...crewRows);
+    localStorage.setItem("bb_att_pending", JSON.stringify(pendingAttendance));
+
+    pendingDsti.push(record);
+    localStorage.setItem("bb_dsti_pending", JSON.stringify(pendingDsti));
+
+    dstiAttendance = [];
+    localStorage.setItem("bb_dsti_att", "[]");
+    renderDstiTable();
+    refreshCounters();
+
+    await syncQueuedDsti();
+  }
+
+  async function syncQueuedDsti() {
+    if (!pendingDsti.length) return;
+    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) {
+      alert("Paste your Google Apps Script /exec URL into SCRIPT_URL first.");
+      return;
     }
-  }
-
-  function exportTbtCSV() {
-    if (!tbtRecords.length) return;
-    const headers = ["Date","Site","Session_Type","Topic_Title","Worker_ID","Full_Name","Subcontractor","Trade","Scan_Time","Supervisor","Worker_Feedback"];
-    const rows = tbtRecords.map(r => [r.date,r.site,r.sessionType,r.topicTitle,r.workerId,r.fullName,r.subcontractor,r.trade,r.timestamp,r.supervisor,r.feedback]);
-    const csv = "\uFEFF" + [headers, ...rows].map(e => e.map(v => `"${String(v || "").replace(/"/g,'""')}"`).join(",")).join("\r\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-    a.download = `TBT_Attendance_${tbtRecords[0].date}.csv`;
-    a.click();
-  }
-
-  function exportTbtPDF() {
-    if (!tbtRecords.length) return;
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    const first = tbtRecords[0];
-    doc.setFontSize(12);
-    doc.text(`NSSA / SHEQ ${first.sessionType} ATTENDANCE REGISTER`, 14, 14);
-    doc.setFontSize(9);
-    doc.text(`Site: ${first.site} | Date: ${first.date} | Topic: ${first.topicTitle} | Total: ${tbtRecords.length}`, 14, 21);
-    doc.autoTable({
-      startY: 26,
-      head: [["#", "ID", "Full Name", "Subcontractor", "Trade", "Time"]],
-      body: [...tbtRecords].reverse().map((r, i) => [i + 1, r.workerId, r.fullName, r.subcontractor, r.trade, r.timestamp]),
-      styles: { fontSize: 8 },
-      headStyles: { fillColor: [21, 107, 84] }
-    });
-    doc.save(`TBT_Attendance_${first.date}.pdf`);
-  }
-
-  function exportDstiPDF() {
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    const dDate = document.getElementById("dstiDate").value || todayStr;
-    doc.setFontSize(12);
-    doc.text("DAILY SUPERVISORS TASK INSTRUCTION & ATTENDANCE REGISTER", 14, 14);
-    doc.setFontSize(8.5);
-    doc.text(`Dept: ${document.getElementById("dstiDept").value} | Area: ${document.getElementById("dstiArea").value} | Date: ${dDate}`, 14, 20);
-    doc.text(`Tasks: ${document.getElementById("dstiTasks").value}`, 14, 25);
-    doc.text(`Hazards: ${document.getElementById("dstiHazards").value}`, 14, 30);
-    doc.text(`Precautions: ${document.getElementById("dstiPrecautions").value}`, 14, 35);
-
-    doc.autoTable({
-      startY: 39,
-      head: [["#", "Description", "Std", "Corrective Measures", "Time"]],
-      body: getDstiChecklistData().map((it, i) => [i + 1, it.description, it.toStandard, it.correctiveMeasures, it.time]),
-      styles: { fontSize: 7.5 },
-      headStyles: { fillColor: [21, 107, 84] }
-    });
-
-    doc.autoTable({
-      startY: doc.lastAutoTable.finalY + 5,
-      head: [["Indu No.", "Name", "Subcontractor / Trade", "Time"]],
-      body: dstiAttendees.map(a => [a.workerId, a.fullName, `${a.subcontractor} / ${a.trade}`, a.time]),
-      styles: { fontSize: 7.5 },
-      headStyles: { fillColor: [21, 128, 61] }
-    });
-
-    const yEnd = doc.lastAutoTable.finalY + 6;
-    doc.text(`Foreman/Supervisor: ${document.getElementById("dstiSupName").value} | Signoff: ${document.getElementById("dstiSupSignoff").value}`, 14, yEnd);
-    doc.text(`SHE Officer/Rep: ${document.getElementById("dstiSheName").value} | Signoff: ${document.getElementById("dstiSheSignoff").value}`, 14, yEnd + 5);
-    doc.save(`DSTI_${dDate}.pdf`);
-  }
-
-  function clearTbtSession() {
-    if (confirm("Clear current TBT scan list from screen?")) {
-      tbtRecords = [];
-      localStorage.removeItem("sheq_scans");
-      renderTbtTable();
+    const left = [];
+    for (const rec of pendingDsti) {
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "dsti", dsti: rec })
+        });
+        const data = await res.json();
+        if (!data.ok) left.push(rec);
+      } catch (e) {
+        left.push(rec);
+      }
     }
+    pendingDsti = left;
+    localStorage.setItem("bb_dsti_pending", JSON.stringify(pendingDsti));
+    refreshCounters();
+    alert(left.length === 0 ? "DSTI synced to Google Sheet." : "DSTI saved offline for later sync.");
   }
 
-  renderDstiChecklist();
-  applyInductionLockState();
-  updateLivePayload();
-  renderInductions();
-  fetchWeeklyScripts();
-  renderTbtTable();
-  renderDstiAttendees();
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
 </script>
 </body>
 </html>
