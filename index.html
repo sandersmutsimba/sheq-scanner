@@ -21,11 +21,10 @@
       --text: #0f172a;
       --muted: #475569;
     }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 14px 16px 48px; }
     .container { max-width: 1120px; margin: 0 auto; }
 
-    /* Top Page / Module Switcher */
     .top-nav {
       display: flex;
       flex-wrap: wrap;
@@ -64,11 +63,9 @@
       border: 1px solid var(--border);
     }
 
-    /* Non-continuous Page Panels */
     .page-panel { display: none; }
     .page-panel.active { display: block; }
 
-    /* Section Card */
     .section-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -95,7 +92,6 @@
       border-radius: 999px;
     }
 
-    /* Grid & Inputs */
     .grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
     @media (min-width: 720px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
     .grid-3 { display: grid; grid-template-columns: 1fr; gap: 12px; }
@@ -107,9 +103,12 @@
       padding: 9px 11px;
       border: 1px solid var(--border);
       border-radius: 7px;
-      font-size: 0.9rem;
+      font-size: 16px;
       background: #ffffff;
       color: var(--text);
+    }
+    @media (min-width: 720px) {
+      input, select, textarea { font-size: 0.9rem; }
     }
     input[readonly].auto-id {
       background: #f1f5f9;
@@ -125,7 +124,6 @@
     }
     .field-gap { margin-bottom: 12px; }
 
-    /* Buttons */
     .btn-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
     .btn {
       border: 1px solid var(--green);
@@ -147,11 +145,9 @@
     .btn-light:hover { background: #f1f5f9; }
     .btn-danger { background: var(--red); border-color: var(--red); color: #ffffff; }
 
-    /* Inline PIN Bar */
     .pin-row { display: flex; gap: 8px; align-items: center; }
     .pin-row input { flex: 1; }
 
-    /* Scan / Sync Feedback Banner */
     .scan-toast {
       margin: 8px auto;
       max-width: 100%;
@@ -164,8 +160,7 @@
     .scan-toast.ok { background: var(--green-soft); color: var(--green-dark); border: 1px solid #86efac; }
     .scan-toast.dup { background: var(--amber-soft); color: var(--amber-text); border: 1px solid #fcd34d; }
 
-    /* Tables */
-    .table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; }
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     th {
       background: #f8fafc;
@@ -179,7 +174,6 @@
     td { padding: 8px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
     tr:last-child td { border-bottom: none; }
 
-    /* Signature & QR */
     canvas.sig-pad {
       width: 100%;
       height: 125px;
@@ -197,9 +191,15 @@
       background: #f8fafc;
       text-align: center;
     }
-    .qr-card img { max-width: 210px; border: 4px solid #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
+    .id-card-canvas {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      display: block;
+      margin: 0 auto;
+    }
 
-    /* DSTI Checklist Table in Form */
     .dsti-table input, .dsti-table select {
       margin: 0;
       padding: 6px 8px;
@@ -208,14 +208,13 @@
     .dsti-table select { width: 86px; }
     .dsti-table input.time-col { width: 95px; }
 
-    .scanner-box { width: 100%; max-width: 420px; margin: 10px auto; }
+    .scanner-box { width: 100%; max-width: 420px; margin: 10px auto; min-height: 220px; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
 <div class="container">
 
-  <!-- Top Page Selector -->
   <div class="top-nav" role="navigation" aria-label="SHEQ App Pages">
     <div class="nav-group">
       <button type="button" class="nav-btn active" data-panel="panel-induction" onclick="switchPage('panel-induction', this)">
@@ -307,6 +306,10 @@
             <label for="indMedical">Medical Restriction</label>
             <input type="text" id="indMedical" placeholder="None, or specify work restriction" />
           </div>
+          <div>
+            <label for="indPhotoInput">Worker Photo (Take Picture / File)</label>
+            <input type="file" id="indPhotoInput" accept="image/*" capture="environment" onchange="handleIndPhotoChange(event)" />
+          </div>
         </div>
 
         <div class="field-gap">
@@ -319,7 +322,7 @@
           <canvas id="indSigPad" class="sig-pad"></canvas>
           <div class="btn-bar">
             <button type="button" class="btn btn-light" onclick="clearIndSig()">Clear Signature</button>
-            <button type="button" class="btn" onclick="saveInductionRecord()">Save &amp; Generate QR ID</button>
+            <button type="button" class="btn" onclick="saveInductionRecord()">Save &amp; Generate ID Card</button>
             <button type="button" class="btn" onclick="syncInductions()">Sync Inductions (<span id="indPendingCount">0</span>)</button>
           </div>
           <div id="indSyncStatus" class="scan-toast hidden"></div>
@@ -328,10 +331,12 @@
         <div id="qrResultCard" class="qr-card hidden">
           <div id="qrResultTitle" style="font-weight:700; margin-bottom:4px;"></div>
           <div id="qrResultPayload" style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;"></div>
-          <img id="qrResultImg" alt="Pocket Worker QR ID" />
-          <div style="margin-top:10px;">
-            <a id="qrDownloadBtn" class="btn" download="worker-qr.png">Download Pocket QR PNG</a>
+          <canvas id="idCardCanvas" class="id-card-canvas"></canvas>
+          <div style="margin-top:10px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px;">
+            <button type="button" class="btn" onclick="copyIdCardAsPicture()">Copy ID Card Image (For Word)</button>
+            <a id="qrDownloadBtn" class="btn btn-light" download="worker-id-card.png">Download ID Card PNG</a>
           </div>
+          <div id="idCardCopyStatus" style="font-size:0.8rem; color:var(--green-dark); font-weight:600; margin-top:8px;"></div>
         </div>
       </div>
 
@@ -549,6 +554,23 @@
   const INDUCTION_PIN = "2026";
   const SERVER_INDUCTION_CODE = "SIMBA-IND-2026";
 
+  const memoryStore = {};
+  function safeGet(key, fallback = "") {
+    try {
+      const val = window.localStorage.getItem(key);
+      return val !== null ? val : (key in memoryStore ? memoryStore[key] : fallback);
+    } catch (e) {
+      return key in memoryStore ? memoryStore[key] : fallback;
+    }
+  }
+  function safeSet(key, val) {
+    const str = String(val);
+    memoryStore[key] = str;
+    try {
+      window.localStorage.setItem(key, str);
+    } catch (e) {}
+  }
+
   const DSTI_SAMPLE_ITEMS = [
     "Excavations barricaded & Valid Permits",
     "Work area cleaned (End & start of each shift)",
@@ -594,14 +616,14 @@
   }
 
   let tbtList = [];
-  let highestIssuedIdNum = parseInt(localStorage.getItem("ms_highest_id_num") || "0", 10) || 0;
-  let inductionHistory = JSON.parse(localStorage.getItem("ms_ind_history") || "[]");
-  let pendingInductions = JSON.parse(localStorage.getItem("ms_ind_pending") || "[]");
-  let tbtAttendanceDate = localStorage.getItem("ms_tbt_att_date") || getLocalDateStr();
-  let tbtAttendance = JSON.parse(localStorage.getItem("ms_tbt_att") || "[]");
-  let pendingAttendance = JSON.parse(localStorage.getItem("ms_att_pending") || "[]");
-  let dstiAttendance = JSON.parse(localStorage.getItem("ms_dsti_att") || "[]");
-  let pendingDsti = JSON.parse(localStorage.getItem("ms_dsti_pending") || "[]");
+  let highestIssuedIdNum = parseInt(safeGet("ms_highest_id_num", "0"), 10) || 0;
+  let inductionHistory = JSON.parse(safeGet("ms_ind_history", "[]"));
+  let pendingInductions = JSON.parse(safeGet("ms_ind_pending", "[]"));
+  let tbtAttendanceDate = safeGet("ms_tbt_att_date", getLocalDateStr());
+  let tbtAttendance = JSON.parse(safeGet("ms_tbt_att", "[]"));
+  let pendingAttendance = JSON.parse(safeGet("ms_att_pending", "[]"));
+  let dstiAttendance = JSON.parse(safeGet("ms_dsti_att", "[]"));
+  let pendingDsti = JSON.parse(safeGet("ms_dsti_pending", "[]"));
 
   let html5QrCode = null;
   let isCameraStarting = false;
@@ -609,6 +631,7 @@
   let lastScanCooldownKey = "";
   let lastScanCooldownTime = 0;
   let audioCtx = null;
+  let capturedIndPhotoDataUrl = "";
 
   function setInductionStatus(message, isWarn = false) {
     const el = document.getElementById("indSyncStatus");
@@ -618,28 +641,288 @@
     el.classList.remove("hidden");
   }
 
+  function handleIndPhotoChange(event) {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    if (!file) {
+      capturedIndPhotoDataUrl = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      capturedIndPhotoDataUrl = String(e.target.result || "");
+      setInductionStatus(`Photo ready (${file.name}).`, false);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function formatDisplayIssueDate(isoDateStr) {
+    const raw = String(isoDateStr || getLocalDateStr()).trim();
+    const parts = raw.split("-");
+    if (parts.length === 3) {
+      const months = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+      ];
+      const day = parseInt(parts[2], 10);
+      const month = months[(parseInt(parts[1], 10) || 1) - 1] || parts[1];
+      const year = parts[0];
+      if (!Number.isNaN(day)) return `${day} ${month} ${year}`;
+    }
+    return raw;
+  }
+
+  function loadImageSafe(src) {
+    return new Promise((resolve) => {
+      if (!src) return resolve(null);
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  function drawCoverImage(ctx, img, x, y, w, h) {
+    if (!img) return;
+    const iw = img.naturalWidth || img.width || 1;
+    const ih = img.naturalHeight || img.height || 1;
+    const scale = Math.max(w / iw, h / ih);
+    const sw = iw * scale;
+    const sh = ih * scale;
+    const dx = x + (w - sw) / 2;
+    const dy = y + (h - sh) / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.drawImage(img, dx, dy, sw, sh);
+    ctx.restore();
+  }
+
+  function drawContainImage(ctx, img, x, y, w, h) {
+    if (!img) return;
+    const iw = img.naturalWidth || img.width || 1;
+    const ih = img.naturalHeight || img.height || 1;
+    const scale = Math.min(w / iw, h / ih);
+    const sw = iw * scale;
+    const sh = ih * scale;
+    const dx = x + (w - sw) / 2;
+    const dy = y + (h - sh) / 2;
+    ctx.drawImage(img, dx, dy, sw, sh);
+  }
+
+  async function renderPrintableIdCard(rec) {
+    // 15.9 cm x 4.2 cm at 300 DPI -> 1878 x 496 px
+    const canvas = document.getElementById("idCardCanvas");
+    if (!canvas) return;
+    const W = 1878;
+    const H = 496;
+    canvas.width = W;
+    canvas.height = H;
+
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+
+    const outerPad = 8;
+    const gapMid = 18;
+    const leftW = 1145;
+    const leftX = outerPad;
+    const rightX = leftX + leftW + gapMid;
+    const rightW = W - rightX - outerPad;
+    const boxY = outerPad;
+    const boxH = H - outerPad * 2;
+
+    ctx.strokeStyle = "#ff2a00";
+    ctx.lineWidth = 7;
+    ctx.strokeRect(leftX, boxY, leftW, boxH);
+    ctx.strokeRect(rightX, boxY, rightW, boxH);
+
+    const headerTop = boxY + 14;
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 46px Arial, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SMART", leftX + 115, headerTop + 28);
+    ctx.font = "600 18px Arial, sans-serif";
+    ctx.fillText("BUILDING SOLUTIONS", leftX + 117, headerTop + 62);
+
+    ctx.fillStyle = "#dc2626";
+    ctx.beginPath();
+    ctx.arc(leftX + 64, headerTop + 44, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(leftX + 54, headerTop + 25, 20, 38);
+
+    const companyText = String(rec.subcontractor || "").trim() || "CHIKARA CIVIL CONSTRUCTION";
+    ctx.fillStyle = "#dc2626";
+    ctx.font = "bold 28px Arial, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(companyText.toUpperCase(), leftX + leftW - 22, headerTop + 34);
+    ctx.fillStyle = "#475569";
+    ctx.font = "600 14px Arial, sans-serif";
+    ctx.fillText("CIVIL CONSTRUCTION", leftX + leftW - 22, headerTop + 58);
+
+    const tableX = leftX + 18;
+    const tableY = boxY + 112;
+    const labelColW = 240;
+    const valColW = 470;
+    const tableW = labelColW + valColW;
+    const rowH = 58;
+
+    const shortIndNo = String(rec.inductionId || rec.workerId || "")
+      .replace(/^Ind\s*No\.?\s*/i, "Ind ")
+      .trim();
+
+    const rows = [
+      ["Induction No", shortIndNo],
+      ["ID Number", rec.idPassportNo || ""],
+      ["Issue Date", formatDisplayIssueDate(rec.inductionDate)],
+      ["Name", rec.fullName || ""],
+      ["Company", companyText],
+      ["Job Description", rec.trade || ""]
+    ];
+
+    rows.forEach(([label, val], idx) => {
+      const ry = tableY + idx * rowH;
+      ctx.strokeStyle = "#111827";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(tableX, ry, labelColW, rowH);
+      ctx.strokeRect(tableX + labelColW, ry, valColW, rowH);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 24px Arial, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, tableX + 24, ry + rowH / 2 + 1);
+
+      ctx.fillStyle = "#1e293b";
+      ctx.font = idx === 4 ? "600 20px Arial, sans-serif" : "500 23px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(String(val), tableX + labelColW + valColW / 2, ry + rowH / 2 + 1, valColW - 20);
+    });
+
+    const photoX = tableX + tableW + 14;
+    const photoY = tableY + 26;
+    const photoW = (leftX + leftW - 18) - photoX;
+    const photoH = boxY + boxH - 18 - photoY;
+
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(photoX, photoY, photoW, photoH);
+    const photoImg = await loadImageSafe(rec.photoDataUrl || "");
+    if (photoImg) {
+      drawCoverImage(ctx, photoImg, photoX, photoY, photoW, photoH);
+    } else {
+      ctx.fillStyle = "#64748b";
+      ctx.font = "600 22px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("NO PHOTO", photoX + photoW / 2, photoY + photoH / 2);
+    }
+
+    const indBoxX = rightX + 86;
+    const indBoxY = boxY + 58;
+    const indBoxW = 245;
+    const indBoxH = 68;
+    ctx.strokeStyle = "#111827";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(indBoxX, indBoxY, indBoxW, indBoxH);
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "500 36px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Induction", indBoxX + indBoxW / 2, indBoxY + indBoxH / 2 + 2);
+
+    const chkBoxX = indBoxX + indBoxW + 34;
+    const chkBoxY = indBoxY;
+    const chkBoxSize = 68;
+    ctx.strokeRect(chkBoxX, chkBoxY, chkBoxSize, chkBoxSize);
+
+    ctx.strokeStyle = "#16a34a";
+    ctx.lineWidth = 8;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(chkBoxX + 12, chkBoxY + 38);
+    ctx.lineTo(chkBoxX + 30, chkBoxY + 56);
+    ctx.lineTo(chkBoxX + 82, chkBoxY - 10);
+    ctx.stroke();
+
+    const qrSize = 230;
+    const qrX = rightX + Math.round((rightW - qrSize) / 2);
+    const qrY = boxY + 185;
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(rec.qrPayload || "")}`;
+    const qrImg = await loadImageSafe(qrUrl);
+    if (qrImg) {
+      drawContainImage(ctx, qrImg, qrX, qrY, qrSize, qrSize);
+    }
+
+    const cardPngUrl = canvas.toDataURL("image/png");
+    const dl = document.getElementById("qrDownloadBtn");
+    const safePrefix = String(rec.inductionId || rec.workerId || "ID").replace(/[^a-zA-Z0-9]+/g, "_");
+    dl.href = cardPngUrl;
+    dl.download = `${safePrefix}_${String(rec.fullName || "Worker").replace(/\s+/g, "_")}_ID_Card.png`;
+    document.getElementById("qrResultTitle").textContent = `${rec.fullName} (${rec.inductionId})`;
+    document.getElementById("qrResultPayload").textContent = rec.qrPayload;
+    document.getElementById("idCardCopyStatus").textContent = "";
+    document.getElementById("qrResultCard").classList.remove("hidden");
+  }
+
+  async function copyIdCardAsPicture() {
+    const statusEl = document.getElementById("idCardCopyStatus");
+    const canvas = document.getElementById("idCardCanvas");
+    if (!canvas) return;
+
+    try {
+      if (navigator.clipboard && typeof window.ClipboardItem === "function") {
+        const blob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
+        if (blob) {
+          await navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
+          if (statusEl) {
+            statusEl.textContent = "ID card copied as picture (15.9 cm × 4.2 cm). Paste directly into Word.";
+          }
+          return;
+        }
+      }
+      throw new Error("Clipboard image API unavailable");
+    } catch (e) {
+      if (statusEl) {
+        statusEl.textContent = "Direct clipboard copy not supported here — tap 'Download ID Card PNG' and insert into Word.";
+      }
+    }
+  }
+
   function ensureDailyTbtRegister() {
     const today = getLocalDateStr();
     if (tbtAttendanceDate !== today) {
       tbtAttendanceDate = today;
       tbtAttendance = [];
-      localStorage.setItem("ms_tbt_att_date", today);
-      localStorage.setItem("ms_tbt_att", "[]");
+      safeSet("ms_tbt_att_date", today);
+      safeSet("ms_tbt_att", "[]");
       const toast = document.getElementById("tbtScanToast");
       if (toast) toast.classList.add("hidden");
-    } else if (!localStorage.getItem("ms_tbt_att_date")) {
-      localStorage.setItem("ms_tbt_att_date", today);
+    } else if (!safeGet("ms_tbt_att_date", "")) {
+      safeSet("ms_tbt_att_date", today);
     }
   }
 
-  function playScanBeep() {
+  function unlockAudioContext() {
     try {
       if (!audioCtx) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (AudioContextClass) audioCtx = new AudioContextClass();
       }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    } catch (e) {}
+  }
+
+  function playScanBeep() {
+    try {
+      unlockAudioContext();
       if (!audioCtx) return;
-      if (audioCtx.state === "suspended") audioCtx.resume();
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = "sine";
@@ -695,6 +978,7 @@
       ensureDailyTbtRegister();
       renderTbtTable();
       refreshCounters();
+      loadBackendData();
     }
   });
 
@@ -719,7 +1003,6 @@
     document.getElementById("dstiQueueBadge").textContent = pendingDsti.length;
   }
 
-  // ==================== PERSISTENT CONTINUOUS AUTO IND NO. ====================
   function parseIndNumber(idStr) {
     const cleaned = String(idStr || "").trim();
     const indMatch = cleaned.match(/^Ind\s*No\.?\s*(\d+)$/i);
@@ -737,7 +1020,7 @@
     const n = parseInt(num, 10) || 0;
     if (n > highestIssuedIdNum) {
       highestIssuedIdNum = n;
-      localStorage.setItem("ms_highest_id_num", String(highestIssuedIdNum));
+      safeSet("ms_highest_id_num", String(highestIssuedIdNum));
     }
   }
 
@@ -761,9 +1044,8 @@
     }
   }
 
-  // ==================== WEEKLY TBTS, INDUCTIONS & NEXT ID FETCH ====================
   async function loadBackendData() {
-    const cached = JSON.parse(localStorage.getItem("ms_cached_tbts") || "[]");
+    const cached = JSON.parse(safeGet("ms_cached_tbts", "[]"));
     if (cached.length) populateTbts(cached);
     populateNextInductionId(true);
 
@@ -774,7 +1056,7 @@
 
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
+      const timer = setTimeout(() => controller.abort(), 10000);
       const res = await fetch(`${SCRIPT_URL}?t=${Date.now()}`, {
         signal: controller.signal,
         cache: "no-store"
@@ -783,7 +1065,7 @@
       const data = await res.json();
 
       if (Array.isArray(data.scripts) && data.scripts.length) {
-        localStorage.setItem("ms_cached_tbts", JSON.stringify(data.scripts));
+        safeSet("ms_cached_tbts", JSON.stringify(data.scripts));
         populateTbts(data.scripts);
       }
 
@@ -794,7 +1076,7 @@
           ...data.inductions.filter(r => !pendingIds.has(String(r.inductionId || r.workerId).toUpperCase()))
         ];
         inductionHistory = merged;
-        localStorage.setItem("ms_ind_history", JSON.stringify(inductionHistory));
+        safeSet("ms_ind_history", JSON.stringify(inductionHistory));
         renderInductionTable();
         refreshCounters();
       }
@@ -825,7 +1107,6 @@
     area.value = (idx !== "" && tbtList[idx]) ? (tbtList[idx].script || "") : "";
   }
 
-  // ==================== INDUCTION & QR ====================
   function unlockInduction() {
     const entered = document.getElementById("inductionPinInput").value.trim();
     if (entered !== INDUCTION_PIN) {
@@ -863,17 +1144,17 @@
 
     const point = (e) => {
       const r = sigCanvas.getBoundingClientRect();
-      const t = e.touches ? e.touches[0] : e;
+      const t = (e.touches && e.touches[0]) ? e.touches[0] : e;
       return { x: t.clientX - r.left, y: t.clientY - r.top };
     };
     const down = (e) => { isDrawing = true; sigHasStrokes = true; const p = point(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); };
-    const move = (e) => { if (!isDrawing) return; e.preventDefault(); const p = point(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); };
+    const move = (e) => { if (!isDrawing) return; if (e.cancelable) e.preventDefault(); const p = point(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); };
     const up = () => { isDrawing = false; };
 
     sigCanvas.addEventListener("mousedown", down);
     sigCanvas.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
-    sigCanvas.addEventListener("touchstart", down, { passive: false });
+    sigCanvas.addEventListener("touchstart", down, { passive: true });
     sigCanvas.addEventListener("touchmove", move, { passive: false });
     sigCanvas.addEventListener("touchend", up);
   }
@@ -883,7 +1164,7 @@
     sigHasStrokes = false;
   }
 
-  function saveInductionRecord() {
+  async function saveInductionRecord() {
     const nextAssignedId = computeNextLocalInductionId();
     const parsedCurrent = parseIndNumber(document.getElementById("indWorkerId").value);
     const currentNum = parsedCurrent > 0 ? parsedCurrent : parseIndNumber(nextAssignedId);
@@ -915,6 +1196,7 @@
       medicalRestrictions: document.getElementById("indMedical").value.trim() || "None",
       status: "Active",
       qrPayload,
+      photoDataUrl: capturedIndPhotoDataUrl,
       signatureDataUrl: sigHasStrokes ? sigCanvas.toDataURL("image/png") : "",
       signatureCaptured: sigHasStrokes,
       notes: document.getElementById("indNotes").value.trim()
@@ -923,27 +1205,20 @@
     recordIssuedIdNum(currentNum);
     inductionHistory.unshift(rec);
     pendingInductions.push(rec);
-    localStorage.setItem("ms_ind_history", JSON.stringify(inductionHistory));
-    localStorage.setItem("ms_ind_pending", JSON.stringify(pendingInductions));
+    safeSet("ms_ind_history", JSON.stringify(inductionHistory));
+    safeSet("ms_ind_pending", JSON.stringify(pendingInductions));
 
     renderInductionTable();
     refreshCounters();
-
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(qrPayload)}`;
-    document.getElementById("qrResultTitle").textContent = `${fullName} (${inductionId})`;
-    document.getElementById("qrResultPayload").textContent = qrPayload;
-    document.getElementById("qrResultImg").src = qrUrl;
-    const dl = document.getElementById("qrDownloadBtn");
-    dl.href = qrUrl;
-    const safeFilePrefix = inductionId.replace(/[^a-zA-Z0-9]+/g, "_");
-    dl.download = `${safeFilePrefix}_${fullName.replace(/\s+/g, "_")}_QR.png`;
-    document.getElementById("qrResultCard").classList.remove("hidden");
+    await renderPrintableIdCard(rec);
 
     document.getElementById("indFullName").value = "";
     document.getElementById("indIdOrPassport").value = "";
     document.getElementById("indTrade").value = "";
     document.getElementById("indMedical").value = "";
     document.getElementById("indNotes").value = "";
+    document.getElementById("indPhotoInput").value = "";
+    capturedIndPhotoDataUrl = "";
     clearIndSig();
     populateNextInductionId(true);
 
@@ -984,11 +1259,12 @@
     let syncedNow = 0;
 
     for (const item of pendingInductions) {
+      const { photoDataUrl, ...payloadItem } = item;
       try {
         const data = await postToScript({
           action: "induct",
           inductionCode: SERVER_INDUCTION_CODE,
-          induction: item
+          induction: payloadItem
         });
         if (!data || !data.ok) {
           left.push(item);
@@ -1005,7 +1281,7 @@
     }
 
     pendingInductions = left;
-    localStorage.setItem("ms_ind_pending", JSON.stringify(pendingInductions));
+    safeSet("ms_ind_pending", JSON.stringify(pendingInductions));
     populateNextInductionId(true);
     refreshCounters();
 
@@ -1017,7 +1293,6 @@
     }
   }
 
-  // ==================== SMOOTH CONTINUOUS CAMERA & ATTENDANCE ====================
   function parseQrText(raw) {
     const cleanRaw = String(raw || "").trim();
     const p = cleanRaw.split("|").map(s => s.trim());
@@ -1071,17 +1346,10 @@
     if (isCameraStarting) return;
     isCameraStarting = true;
     await stopCamera();
+    await new Promise(r => setTimeout(r, 180));
     if (target === "tbt") ensureDailyTbtRegister();
 
-    try {
-      if (!audioCtx) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) audioCtx = new AudioContextClass();
-      }
-      if (audioCtx && audioCtx.state === "suspended") {
-        await audioCtx.resume();
-      }
-    } catch (e) {}
+    unlockAudioContext();
 
     const boxMap = {
       tbt: "tbtCameraBox",
@@ -1095,15 +1363,23 @@
       return;
     }
 
+    if (typeof window.Html5Qrcode !== "function") {
+      isCameraStarting = false;
+      if (target === "tbt" || target === "dsti") {
+        showScanToast(target, "QR scanner script still loading — tap again or use manual entry below.", true);
+      }
+      return;
+    }
+
     box.classList.remove("hidden");
-    const scanner = new Html5Qrcode(box.id, { verbose: false });
+    const scanner = new window.Html5Qrcode(box.id, { verbose: false });
     html5QrCode = scanner;
 
     try {
       await scanner.start(
         { facingMode: "environment" },
         {
-          fps: 15,
+          fps: 12,
           qrbox: { width: 220, height: 220 },
           disableFlip: false
         },
@@ -1145,7 +1421,7 @@
     } catch (err) {
       await stopCamera();
       if (target === "tbt" || target === "dsti") {
-        showScanToast(target, "Camera unavailable. Use manual entry below.", true);
+        showScanToast(target, "Safari camera blocked or unavailable. Check Safari Camera permission or use manual entry below.", true);
       }
     } finally {
       isCameraStarting = false;
@@ -1183,11 +1459,11 @@
     list.push(person);
 
     if (mode === "tbt") {
-      localStorage.setItem("ms_tbt_att_date", getLocalDateStr());
-      localStorage.setItem("ms_tbt_att", JSON.stringify(tbtAttendance));
+      safeSet("ms_tbt_att_date", getLocalDateStr());
+      safeSet("ms_tbt_att", JSON.stringify(tbtAttendance));
       renderTbtTable();
     } else {
-      localStorage.setItem("ms_dsti_att", JSON.stringify(dstiAttendance));
+      safeSet("ms_dsti_att", JSON.stringify(dstiAttendance));
       renderDstiTable();
     }
 
@@ -1233,8 +1509,8 @@
   function newTbtSession() {
     tbtAttendanceDate = getLocalDateStr();
     tbtAttendance = [];
-    localStorage.setItem("ms_tbt_att_date", tbtAttendanceDate);
-    localStorage.setItem("ms_tbt_att", "[]");
+    safeSet("ms_tbt_att_date", tbtAttendanceDate);
+    safeSet("ms_tbt_att", "[]");
     document.getElementById("tbtFeedbackArea").value = "";
     const toast = document.getElementById("tbtScanToast");
     if (toast) toast.classList.add("hidden");
@@ -1273,9 +1549,9 @@
 
     if (!hasValidScriptUrl()) {
       pendingAttendance = batch;
-      localStorage.setItem("ms_att_pending", JSON.stringify(pendingAttendance));
+      safeSet("ms_att_pending", JSON.stringify(pendingAttendance));
       tbtAttendance = [];
-      localStorage.setItem("ms_tbt_att", "[]");
+      safeSet("ms_tbt_att", "[]");
       renderTbtTable();
       refreshCounters();
       showScanToast("tbt", "Saved TBT attendance offline — set SCRIPT_URL to sync.", true);
@@ -1286,9 +1562,9 @@
       const data = await postToScript({ records: batch });
       if (data.ok) {
         pendingAttendance = [];
-        localStorage.setItem("ms_att_pending", "[]");
+        safeSet("ms_att_pending", "[]");
         tbtAttendance = [];
-        localStorage.setItem("ms_tbt_att", "[]");
+        safeSet("ms_tbt_att", "[]");
         renderTbtTable();
         refreshCounters();
         showScanToast("tbt", `Synced ${batch.length} TBT record(s).`, false);
@@ -1297,9 +1573,9 @@
       }
     } catch (e) {
       pendingAttendance = batch;
-      localStorage.setItem("ms_att_pending", JSON.stringify(pendingAttendance));
+      safeSet("ms_att_pending", JSON.stringify(pendingAttendance));
       tbtAttendance = [];
-      localStorage.setItem("ms_tbt_att", "[]");
+      safeSet("ms_tbt_att", "[]");
       renderTbtTable();
       refreshCounters();
       showScanToast("tbt", "Saved TBT attendance offline for later sync.", false);
@@ -1322,12 +1598,15 @@
     a.href = url;
     a.download = `TBT_Attendance_${getLocalDateStr()}.csv`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function exportTbtPdf() {
     ensureDailyTbtRegister();
-    if (!window.jspdf || !window.jspdf.jsPDF) return;
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      showScanToast("tbt", "PDF library still loading — try again in a moment.", true);
+      return;
+    }
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF();
     const site = document.getElementById("tbtSite").value.trim();
@@ -1344,7 +1623,6 @@
     doc.save(`TBT_Attendance_${getLocalDateStr()}.pdf`);
   }
 
-  // ==================== DSTI & SAMPLE PDF EXPORT ====================
   function buildDstiChecklist() {
     const tbody = document.getElementById("dstiChecklistBody");
     tbody.innerHTML = DSTI_SAMPLE_ITEMS.map((desc, idx) => `
@@ -1417,7 +1695,10 @@
   }
 
   function exportDstiSamplePdf() {
-    if (!window.jspdf || !window.jspdf.jsPDF) return;
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      showScanToast("dsti", "PDF library still loading — try again in a moment.", true);
+      return;
+    }
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const data = collectDstiFormData();
@@ -1588,13 +1869,13 @@
     }));
 
     pendingAttendance.push(...crewRows);
-    localStorage.setItem("ms_att_pending", JSON.stringify(pendingAttendance));
+    safeSet("ms_att_pending", JSON.stringify(pendingAttendance));
 
     pendingDsti.push(record);
-    localStorage.setItem("ms_dsti_pending", JSON.stringify(pendingDsti));
+    safeSet("ms_dsti_pending", JSON.stringify(pendingDsti));
 
     dstiAttendance = [];
-    localStorage.setItem("ms_dsti_att", "[]");
+    safeSet("ms_dsti_att", "[]");
     renderDstiTable();
     refreshCounters();
 
@@ -1614,7 +1895,7 @@
       }
     }
     pendingDsti = left;
-    localStorage.setItem("ms_dsti_pending", JSON.stringify(pendingDsti));
+    safeSet("ms_dsti_pending", JSON.stringify(pendingDsti));
     refreshCounters();
   }
 
