@@ -154,7 +154,7 @@
     /* Scan Feedback Banner */
     .scan-toast {
       margin: 8px auto;
-      max-width: 420px;
+      max-width: 440px;
       padding: 8px 12px;
       border-radius: 7px;
       font-size: 0.84rem;
@@ -566,20 +566,44 @@
     "No overhead work allowed"
   ];
 
+  function getLocalDateStr() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
   let tbtList = [];
-  let serverNextIdNum = 1;
+  let highestIssuedIdNum = parseInt(localStorage.getItem("ms_highest_id_num") || "0", 10) || 0;
   let inductionHistory = JSON.parse(localStorage.getItem("ms_ind_history") || "[]");
   let pendingInductions = JSON.parse(localStorage.getItem("ms_ind_pending") || "[]");
+  let tbtAttendanceDate = localStorage.getItem("ms_tbt_att_date") || getLocalDateStr();
   let tbtAttendance = JSON.parse(localStorage.getItem("ms_tbt_att") || "[]");
   let pendingAttendance = JSON.parse(localStorage.getItem("ms_att_pending") || "[]");
   let dstiAttendance = JSON.parse(localStorage.getItem("ms_dsti_att") || "[]");
   let pendingDsti = JSON.parse(localStorage.getItem("ms_dsti_pending") || "[]");
 
   let html5QrCode = null;
-  let activeScanTarget = null;
+  let isCameraStarting = false;
+  let isProcessingFrame = false;
   let lastScanCooldownKey = "";
   let lastScanCooldownTime = 0;
   let audioCtx = null;
+
+  function ensureDailyTbtRegister() {
+    const today = getLocalDateStr();
+    if (tbtAttendanceDate !== today) {
+      tbtAttendanceDate = today;
+      tbtAttendance = [];
+      localStorage.setItem("ms_tbt_att_date", today);
+      localStorage.setItem("ms_tbt_att", "[]");
+      const toast = document.getElementById("tbtScanToast");
+      if (toast) toast.classList.add("hidden");
+    } else if (!localStorage.getItem("ms_tbt_att_date")) {
+      localStorage.setItem("ms_tbt_att_date", today);
+    }
+  }
 
   function playScanBeep() {
     try {
@@ -594,11 +618,11 @@
       osc.type = "sine";
       osc.frequency.setValueAtTime(920, audioCtx.currentTime);
       gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.13);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
       osc.start();
-      osc.stop(audioCtx.currentTime + 0.14);
+      osc.stop(audioCtx.currentTime + 0.13);
     } catch (e) {}
   }
 
@@ -612,6 +636,9 @@
 
   function switchPage(panelId, btnEl) {
     stopCamera();
+    ensureDailyTbtRegister();
+    renderTbtTable();
+    refreshCounters();
     document.querySelectorAll(".page-panel").forEach(panel => {
       panel.classList.toggle("active", panelId === "panel-all" || panel.id === panelId);
     });
@@ -621,7 +648,8 @@
   }
 
   window.addEventListener("DOMContentLoaded", () => {
-    const todayIso = new Date().toISOString().split("T")[0];
+    ensureDailyTbtRegister();
+    const todayIso = getLocalDateStr();
     document.getElementById("indDate").value = todayIso;
     document.getElementById("dstiDate").value = todayIso;
     buildDstiChecklist();
@@ -635,6 +663,14 @@
     loadBackendData();
   });
 
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      ensureDailyTbtRegister();
+      renderTbtTable();
+      refreshCounters();
+    }
+  });
+
   window.addEventListener("online", () => {
     updateNetBadge();
     loadBackendData();
@@ -646,6 +682,7 @@
   }
 
   function refreshCounters() {
+    ensureDailyTbtRegister();
     document.getElementById("indCountPill").textContent = `${inductionHistory.length} Inducted`;
     document.getElementById("indPendingCount").textContent = pendingInductions.length;
     document.getElementById("tbtScannedPill").textContent = `${tbtAttendance.length} Scanned`;
@@ -654,7 +691,7 @@
     document.getElementById("dstiQueueBadge").textContent = pendingDsti.length;
   }
 
-  // ==================== CONTINUOUS AUTO IND NO. ====================
+  // ==================== PERSISTENT CONTINUOUS AUTO IND NO. ====================
   function parseIndNumber(idStr) {
     const cleaned = String(idStr || "").trim();
     const indMatch = cleaned.match(/^Ind\s*No\.?\s*(\d+)$/i);
@@ -668,13 +705,24 @@
     return `Ind No. ${String(Math.max(1, parseInt(num, 10) || 1)).padStart(3, "0")}`;
   }
 
+  function recordIssuedIdNum(num) {
+    const n = parseInt(num, 10) || 0;
+    if (n > highestIssuedIdNum) {
+      highestIssuedIdNum = n;
+      localStorage.setItem("ms_highest_id_num", String(highestIssuedIdNum));
+    }
+  }
+
   function computeNextLocalInductionId() {
-    let maxNum = serverNextIdNum - 1;
+    let maxIssued = highestIssuedIdNum;
     [...inductionHistory, ...pendingInductions].forEach(rec => {
       const n = parseIndNumber(rec.inductionId || rec.workerId);
-      if (n > maxNum) maxNum = n;
+      if (n > maxIssued) maxIssued = n;
     });
-    return formatIndNo(Math.max(0, maxNum) + 1);
+    if (maxIssued > highestIssuedIdNum) {
+      recordIssuedIdNum(maxIssued);
+    }
+    return formatIndNo(maxIssued + 1);
   }
 
   function populateNextInductionId(forceReset = false) {
@@ -689,11 +737,6 @@
   async function loadBackendData() {
     const cached = JSON.parse(localStorage.getItem("ms_cached_tbts") || "[]");
     if (cached.length) populateTbts(cached);
-
-    const cachedNextNum = parseInt(localStorage.getItem("ms_server_next_id_num") || "1", 10);
-    if (!isNaN(cachedNextNum) && cachedNextNum > serverNextIdNum) {
-      serverNextIdNum = cachedNextNum;
-    }
     populateNextInductionId(true);
 
     if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
@@ -709,10 +752,10 @@
         populateTbts(data.scripts);
       }
 
-      const srvNum = parseIndNumber(data.nextInductionId);
-      if (srvNum > 0) {
-        serverNextIdNum = Math.max(serverNextIdNum, srvNum);
-        localStorage.setItem("ms_server_next_id_num", String(serverNextIdNum));
+      const srvNextNum = parseIndNumber(data.nextInductionId);
+      if (srvNextNum > 1) {
+        const srvLastIssued = srvNextNum - 1;
+        recordIssuedIdNum(srvLastIssued);
         populateNextInductionId(true);
       }
     } catch (e) {}
@@ -740,7 +783,7 @@
   function unlockInduction() {
     const entered = document.getElementById("inductionPinInput").value.trim();
     if (entered !== INDUCTION_PIN) {
-      alert("Invalid Induction PIN.");
+      showScanToast("tbt", "Invalid Induction PIN.", true);
       return;
     }
     populateNextInductionId(true);
@@ -794,7 +837,8 @@
   function saveInductionRecord() {
     const nextAssignedId = computeNextLocalInductionId();
     const parsedCurrent = parseIndNumber(document.getElementById("indWorkerId").value);
-    const inductionId = parsedCurrent > 0 ? formatIndNo(parsedCurrent) : nextAssignedId;
+    const currentNum = parsedCurrent > 0 ? parsedCurrent : parseIndNumber(nextAssignedId);
+    const inductionId = formatIndNo(currentNum);
 
     const fullName = document.getElementById("indFullName").value.trim();
     const idPassportNo = document.getElementById("indIdOrPassport").value.trim();
@@ -802,7 +846,6 @@
     const trade = document.getElementById("indTrade").value.trim();
 
     if (!fullName || !idPassportNo || !subcontractor || !trade) {
-      alert("Enter Full Name, National ID / Passport No., Company/Subcontractor, and Trade.");
       return;
     }
 
@@ -826,6 +869,7 @@
       notes: document.getElementById("indNotes").value.trim()
     };
 
+    recordIssuedIdNum(currentNum);
     inductionHistory.unshift(rec);
     pendingInductions.push(rec);
     localStorage.setItem("ms_ind_history", JSON.stringify(inductionHistory));
@@ -874,14 +918,9 @@
   }
 
   async function syncInductions() {
-    if (!pendingInductions.length) {
-      alert("No pending inductions to sync.");
-      return;
-    }
-    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) {
-      alert("Paste your Google Apps Script /exec URL into SCRIPT_URL first.");
-      return;
-    }
+    if (!pendingInductions.length) return;
+    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
+
     const left = [];
     for (const item of pendingInductions) {
       try {
@@ -893,10 +932,9 @@
         if (!data.ok) {
           left.push(item);
         } else {
-          const srvNum = parseIndNumber(data.nextInductionId);
-          if (srvNum > serverNextIdNum) {
-            serverNextIdNum = srvNum;
-            localStorage.setItem("ms_server_next_id_num", String(serverNextIdNum));
+          const srvNextNum = parseIndNumber(data.nextInductionId);
+          if (srvNextNum > 1) {
+            recordIssuedIdNum(srvNextNum - 1);
           }
         }
       } catch (e) {
@@ -907,10 +945,9 @@
     localStorage.setItem("ms_ind_pending", JSON.stringify(pendingInductions));
     populateNextInductionId(true);
     refreshCounters();
-    alert(left.length === 0 ? "Inductions synced to Google Sheet." : `${left.length} induction(s) still queued offline.`);
   }
 
-  // ==================== CONTINUOUS CAMERA & ATTENDANCE ====================
+  // ==================== SMOOTH CONTINUOUS CAMERA & ATTENDANCE ====================
   function parseQrText(raw) {
     const cleanRaw = String(raw || "").trim();
     const p = cleanRaw.split("|").map(s => s.trim());
@@ -938,56 +975,110 @@
   }
 
   async function stopCamera() {
-    if (html5QrCode) {
-      try { await html5QrCode.stop(); } catch (e) {}
-      html5QrCode = null;
-      activeScanTarget = null;
+    const scanner = html5QrCode;
+    html5QrCode = null;
+    isCameraStarting = false;
+    isProcessingFrame = false;
+
+    if (scanner) {
+      try {
+        await scanner.stop();
+      } catch (e) {}
+      try {
+        await scanner.clear();
+      } catch (e) {}
     }
     ["tbtCameraBox", "dstiCameraBox", "signoffCameraBox"].forEach(id => {
       const el = document.getElementById(id);
-      if (el) { el.classList.add("hidden"); el.innerHTML = ""; }
+      if (el) {
+        el.classList.add("hidden");
+        el.innerHTML = "";
+      }
     });
   }
 
   async function startCamera(target) {
+    if (isCameraStarting) return;
+    isCameraStarting = true;
     await stopCamera();
-    if (audioCtx && audioCtx.state === "suspended") {
-      try { await audioCtx.resume(); } catch (e) {}
-    }
-    const boxMap = { tbt: "tbtCameraBox", dsti: "dstiCameraBox", foreman: "signoffCameraBox", sheq: "signoffCameraBox" };
-    const box = document.getElementById(boxMap[target]);
-    box.classList.remove("hidden");
-    activeScanTarget = target;
+    if (target === "tbt") ensureDailyTbtRegister();
 
-    html5QrCode = new Html5Qrcode(box.id);
     try {
-      await html5QrCode.start(
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        await audioCtx.resume();
+      }
+    } catch (e) {}
+
+    const boxMap = {
+      tbt: "tbtCameraBox",
+      dsti: "dstiCameraBox",
+      foreman: "signoffCameraBox",
+      sheq: "signoffCameraBox"
+    };
+    const box = document.getElementById(boxMap[target]);
+    if (!box) {
+      isCameraStarting = false;
+      return;
+    }
+
+    box.classList.remove("hidden");
+    const scanner = new Html5Qrcode(box.id, { verbose: false });
+    html5QrCode = scanner;
+
+    try {
+      await scanner.start(
         { facingMode: "environment" },
-        { fps: 12, qrbox: { width: 230, height: 230 } },
+        {
+          fps: 15,
+          qrbox: { width: 220, height: 220 },
+          disableFlip: false
+        },
         (decoded) => {
-          if (target === "foreman") {
-            playScanBeep();
-            document.getElementById("dstiForemanSign").value = decoded;
-            stopCamera();
-          } else if (target === "sheq") {
-            playScanBeep();
-            document.getElementById("dstiSheqSign").value = decoded;
-            stopCamera();
-          } else {
-            const cooldownKey = `${target}|${String(decoded || "").trim().toUpperCase()}`;
+          if (isProcessingFrame || html5QrCode !== scanner) return;
+          isProcessingFrame = true;
+
+          try {
+            const cleanCode = String(decoded || "").trim();
+            if (!cleanCode) return;
+
+            if (target === "foreman" || target === "sheq") {
+              playScanBeep();
+              if (target === "foreman") {
+                document.getElementById("dstiForemanSign").value = cleanCode;
+              } else {
+                document.getElementById("dstiSheqSign").value = cleanCode;
+              }
+              stopCamera();
+              return;
+            }
+
             const nowMs = Date.now();
-            if (cooldownKey === lastScanCooldownKey && (nowMs - lastScanCooldownTime) < 1200) {
+            const cooldownKey = `${target}|${cleanCode.toUpperCase()}`;
+            if (cooldownKey === lastScanCooldownKey && (nowMs - lastScanCooldownTime) < 950) {
               return;
             }
             lastScanCooldownKey = cooldownKey;
             lastScanCooldownTime = nowMs;
-            addScannedPerson(target, decoded);
+            addScannedPerson(target, cleanCode);
+          } finally {
+            setTimeout(() => {
+              isProcessingFrame = false;
+            }, 120);
           }
-        }
+        },
+        () => {}
       );
     } catch (err) {
-      alert("Camera unavailable or blocked. Use manual entry instead.");
       await stopCamera();
+      if (target === "tbt" || target === "dsti") {
+        showScanToast(target, "Camera unavailable. Use manual entry below.", true);
+      }
+    } finally {
+      isCameraStarting = false;
     }
   }
 
@@ -1006,12 +1097,13 @@
   }
 
   function addScannedPerson(mode, raw) {
+    if (mode === "tbt") ensureDailyTbtRegister();
     const person = parseQrText(raw);
     const list = mode === "tbt" ? tbtAttendance : dstiAttendance;
     const isDup = list.some(item => item.workerId.toUpperCase() === person.workerId.toUpperCase());
 
     if (isDup) {
-      showScanToast(mode, `Already scanned: ${person.fullName} (${person.workerId})`, true);
+      showScanToast(mode, `Already listed: ${person.fullName} (${person.workerId})`, true);
       return;
     }
 
@@ -1021,6 +1113,7 @@
     list.push(person);
 
     if (mode === "tbt") {
+      localStorage.setItem("ms_tbt_att_date", getLocalDateStr());
       localStorage.setItem("ms_tbt_att", JSON.stringify(tbtAttendance));
       renderTbtTable();
     } else {
@@ -1030,11 +1123,12 @@
 
     refreshCounters();
     playScanBeep();
-    if (navigator.vibrate) navigator.vibrate(90);
-    showScanToast(mode, `Scanned #${list.length}: ${person.fullName} (${person.workerId})`, false);
+    if (navigator.vibrate) navigator.vibrate(80);
+    showScanToast(mode, `Added #${list.length}: ${person.fullName} (${person.workerId})`, false);
   }
 
   function renderTbtTable() {
+    ensureDailyTbtRegister();
     const tbody = document.getElementById("tbtTableBody");
     if (!tbtAttendance.length) {
       tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No scanned attendance yet.</td></tr>';
@@ -1067,7 +1161,9 @@
   }
 
   function newTbtSession() {
+    tbtAttendanceDate = getLocalDateStr();
     tbtAttendance = [];
+    localStorage.setItem("ms_tbt_att_date", tbtAttendanceDate);
     localStorage.setItem("ms_tbt_att", "[]");
     document.getElementById("tbtFeedbackArea").value = "";
     const toast = document.getElementById("tbtScanToast");
@@ -1077,12 +1173,13 @@
   }
 
   async function syncTbtAttendance() {
+    ensureDailyTbtRegister();
     const idx = document.getElementById("tbtTopicSelect").value;
     const topicTitle = (idx !== "" && tbtList[idx]) ? (tbtList[idx].title || tbtList[idx].id) : "Daily Toolbox Talk";
     const site = document.getElementById("tbtSite").value.trim();
     const supervisor = document.getElementById("tbtSupervisor").value.trim();
     const feedback = document.getElementById("tbtFeedbackArea").value.trim();
-    const dateStr = new Date().toISOString().split("T")[0];
+    const dateStr = getLocalDateStr();
 
     const rows = tbtAttendance.map(w => ({
       timestamp: w.timestamp,
@@ -1100,7 +1197,7 @@
 
     const batch = [...pendingAttendance, ...rows];
     if (!batch.length) {
-      alert("No TBT attendance records to sync.");
+      showScanToast("tbt", "No TBT attendance records to sync.", true);
       return;
     }
 
@@ -1117,7 +1214,7 @@
         localStorage.setItem("ms_tbt_att", "[]");
         renderTbtTable();
         refreshCounters();
-        alert(`Synced ${batch.length} TBT record(s).`);
+        showScanToast("tbt", `Synced ${batch.length} TBT record(s).`, false);
       } else {
         throw new Error("Sync failed");
       }
@@ -1128,13 +1225,14 @@
       localStorage.setItem("ms_tbt_att", "[]");
       renderTbtTable();
       refreshCounters();
-      alert("Saved TBT attendance offline for later sync.");
+      showScanToast("tbt", "Saved TBT attendance offline for later sync.", false);
     }
   }
 
   function exportTbtCsv() {
+    ensureDailyTbtRegister();
     if (!tbtAttendance.length) {
-      alert("No TBT attendees to export.");
+      showScanToast("tbt", "No TBT attendees to export.", true);
       return;
     }
     const header = ["IndNo", "FullName", "Subcontractor", "Trade", "Time"];
@@ -1145,16 +1243,14 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `TBT_Attendance_${new Date().toISOString().split("T")[0]}.csv`;
+    a.download = `TBT_Attendance_${getLocalDateStr()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
 
   function exportTbtPdf() {
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-      alert("PDF library not loaded yet.");
-      return;
-    }
+    ensureDailyTbtRegister();
+    if (!window.jspdf || !window.jspdf.jsPDF) return;
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF();
     const site = document.getElementById("tbtSite").value.trim();
@@ -1162,13 +1258,13 @@
     doc.setFontSize(14);
     doc.text("Toolbox Talk Attendance Register", 14, 16);
     doc.setFontSize(10);
-    doc.text(`Site: ${site} | Presenter: ${sup} | Date: ${new Date().toISOString().split("T")[0]}`, 14, 23);
+    doc.text(`Site: ${site} | Presenter: ${sup} | Date: ${getLocalDateStr()}`, 14, 23);
 
     const body = tbtAttendance.map((w, i) => [i + 1, w.workerId, w.fullName, w.subcontractor, w.time || ""]);
     if (typeof doc.autoTable === "function") {
       doc.autoTable({ startY: 28, head: [["#", "Ind No.", "Name", "Subcontractor", "Time"]], body });
     }
-    doc.save(`TBT_Attendance_${new Date().toISOString().split("T")[0]}.pdf`);
+    doc.save(`TBT_Attendance_${getLocalDateStr()}.pdf`);
   }
 
   // ==================== DSTI & SAMPLE PDF EXPORT ====================
@@ -1195,7 +1291,7 @@
 
   function collectDstiFormData() {
     const now = new Date();
-    const dateVal = document.getElementById("dstiDate").value || now.toISOString().split("T")[0];
+    const dateVal = document.getElementById("dstiDate").value || getLocalDateStr();
     const timeVal = now.toTimeString().slice(0, 5);
     const dept = document.getElementById("dstiDept").value.trim();
     const area = document.getElementById("dstiArea").value.trim();
@@ -1244,10 +1340,7 @@
   }
 
   function exportDstiSamplePdf() {
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-      alert("PDF library not loaded yet.");
-      return;
-    }
+    if (!window.jspdf || !window.jspdf.jsPDF) return;
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const data = collectDstiFormData();
@@ -1433,10 +1526,8 @@
 
   async function syncQueuedDsti() {
     if (!pendingDsti.length) return;
-    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) {
-      alert("Paste your Google Apps Script /exec URL into SCRIPT_URL first.");
-      return;
-    }
+    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
+
     const left = [];
     for (const rec of pendingDsti) {
       try {
@@ -1453,7 +1544,6 @@
     pendingDsti = left;
     localStorage.setItem("ms_dsti_pending", JSON.stringify(pendingDsti));
     refreshCounters();
-    alert(left.length === 0 ? "DSTI synced to Google Sheet." : "DSTI saved offline for later sync.");
   }
 
   function escapeHtml(str) {
