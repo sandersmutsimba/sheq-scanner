@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SHEQ Site Records</title>
+  <title>Multi-Site SHEQ Site Records</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
@@ -191,11 +191,13 @@
       background: #f8fafc;
       text-align: center;
     }
-    .id-card-canvas {
-      max-width: 100%;
-      height: auto;
+    .qr-img {
+      width: 210px;
+      height: 210px;
       border: 1px solid var(--border);
       background: #ffffff;
+      padding: 8px;
+      border-radius: 8px;
       display: block;
       margin: 0 auto;
     }
@@ -233,11 +235,11 @@
     <div class="net-badge" id="netBadge">Checking status...</div>
   </div>
 
-  <!-- ==================== PAGE 1: INDUCTION REGISTER & QR ID GENERATOR ==================== -->
+  <!-- ==================== PAGE 1: INDUCTION REGISTER & QR GENERATOR ==================== -->
   <section id="panel-induction" class="page-panel active">
     <div class="section-card">
       <div class="section-header">
-        <span>1. Induction Register &amp; QR ID Generator</span>
+        <span>1. Induction Register &amp; QR Generator</span>
         <span class="count-pill" id="indCountPill">0 Inducted</span>
       </div>
 
@@ -266,19 +268,19 @@
           </div>
           <div>
             <label for="indFullName">Full Name (First Name &amp; Surname)</label>
-            <input type="text" id="indFullName" placeholder="e.g. Clemence Munetsi" />
+            <input type="text" id="indFullName" placeholder="e.g. First Name Surname" />
           </div>
           <div>
             <label for="indIdOrPassport">National ID / Passport No.</label>
-            <input type="text" id="indIdOrPassport" placeholder="e.g. 59-021989 K 15" />
+            <input type="text" id="indIdOrPassport" placeholder="e.g. 63-123456A78 or Passport No." />
           </div>
           <div>
             <label for="indSubcontractor">Company / Subcontractor</label>
-            <input type="text" id="indSubcontractor" placeholder="e.g. Chikara Civil Construction" />
+            <input type="text" id="indSubcontractor" placeholder="e.g. Simbaredu Construction" />
           </div>
           <div>
-            <label for="indTrade">Trade / Role (Job Description)</label>
-            <input type="text" id="indTrade" placeholder="e.g. SHEQ Manager" />
+            <label for="indTrade">Trade / Role</label>
+            <input type="text" id="indTrade" placeholder="e.g. Steel Fixer / Site Manager" />
           </div>
           <div>
             <label for="indBy">Inducted By</label>
@@ -292,44 +294,14 @@
             </select>
           </div>
           <div>
-            <label for="indDiet">Special Diet Allocation</label>
-            <select id="indDiet">
-              <option value="Standard">Standard</option>
-              <option value="Vegetarian">Vegetarian</option>
-              <option value="Halal">Halal</option>
-              <option value="No Pork">No Pork</option>
-              <option value="Diabetic / Low Sugar">Diabetic / Low Sugar</option>
-              <option value="Other">Other</option>
-            </select>
-          </div>
-          <div>
             <label for="indMedical">Medical Restriction</label>
             <input type="text" id="indMedical" placeholder="None, or specify work restriction" />
-          </div>
-          <div>
-            <label for="indPhotoInput">Worker Photo (Take Picture / File)</label>
-            <input type="file" id="indPhotoInput" accept="image/*" capture="environment" onchange="handleIndPhotoChange(event)" />
-          </div>
-        </div>
-
-        <div class="grid-3 field-gap">
-          <div>
-            <label for="logoSmartInput">Smart Building Solutions Logo (Optional)</label>
-            <input type="file" id="logoSmartInput" accept="image/*" onchange="handleLogoUpload('smart', event)" />
-          </div>
-          <div>
-            <label for="logoSimbareduInput">Simbaredu Construction Logo (Optional)</label>
-            <input type="file" id="logoSimbareduInput" accept="image/*" onchange="handleLogoUpload('simbaredu', event)" />
-          </div>
-          <div>
-            <label for="logoChikaraInput">Chikara Civil Construction Logo (Optional)</label>
-            <input type="file" id="logoChikaraInput" accept="image/*" onchange="handleLogoUpload('chikara', event)" />
           </div>
         </div>
 
         <div class="field-gap">
           <label for="indNotes">Induction Notes</label>
-          <input type="text" id="indNotes" placeholder="Optional induction or dietary notes" />
+          <input type="text" id="indNotes" placeholder="Optional induction notes" />
         </div>
 
         <div class="field-gap">
@@ -337,21 +309,22 @@
           <canvas id="indSigPad" class="sig-pad"></canvas>
           <div class="btn-bar">
             <button type="button" class="btn btn-light" onclick="clearIndSig()">Clear Signature</button>
-            <button type="button" class="btn" onclick="saveInductionRecord()">Save &amp; Generate ID Card</button>
+            <button type="button" class="btn" onclick="saveInductionRecord()">Save &amp; Generate QR</button>
             <button type="button" class="btn" onclick="syncInductions()">Sync Inductions (<span id="indPendingCount">0</span>)</button>
+            <button type="button" class="btn btn-light" onclick="loadBackendData()">Refresh From Sheets</button>
           </div>
           <div id="indSyncStatus" class="scan-toast hidden"></div>
         </div>
 
         <div id="qrResultCard" class="qr-card hidden">
           <div id="qrResultTitle" style="font-weight:700; margin-bottom:4px;"></div>
-          <div id="qrResultPayload" style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;"></div>
-          <canvas id="idCardCanvas" class="id-card-canvas"></canvas>
+          <div id="qrResultPayload" style="font-size:0.8rem; color:var(--muted); margin-bottom:10px; word-break:break-word;"></div>
+          <img id="qrImagePreview" class="qr-img" alt="Worker QR Code" />
           <div style="margin-top:10px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px;">
-            <button type="button" class="btn" onclick="copyIdCardAsPicture()">Copy ID Card Image (For Word)</button>
-            <a id="qrDownloadBtn" class="btn btn-light" download="worker-id-card.png">Download ID Card PNG</a>
+            <button type="button" class="btn" onclick="copyQrPayloadText()">Copy QR Payload</button>
+            <a id="qrDownloadBtn" class="btn btn-light" download="worker-qr.png">Download QR PNG</a>
           </div>
-          <div id="idCardCopyStatus" style="font-size:0.8rem; color:var(--green-dark); font-weight:600; margin-top:8px;"></div>
+          <div id="qrActionStatus" style="font-size:0.8rem; color:var(--green-dark); font-weight:600; margin-top:8px;"></div>
         </div>
       </div>
 
@@ -362,9 +335,9 @@
               <th>Ind No.</th>
               <th>Name</th>
               <th>ID / Passport</th>
-              <th>Diet</th>
+              <th>Company</th>
               <th>Medical Restriction</th>
-              <th>Sig</th>
+              <th>QR</th>
             </tr>
           </thead>
           <tbody id="inductionTableBody">
@@ -386,7 +359,7 @@
       <div class="grid-2 field-gap">
         <div>
           <label for="tbtSite">Site Name</label>
-          <input type="text" id="tbtSite" placeholder="e.g. Site Name / Work Zone" />
+          <input type="text" id="tbtSite" placeholder="e.g. Benjamin Borrowdale Project" />
         </div>
         <div>
           <label for="tbtSupervisor">Supervisor / Presenter Name</label>
@@ -646,26 +619,7 @@
   let lastScanCooldownKey = "";
   let lastScanCooldownTime = 0;
   let audioCtx = null;
-  let capturedIndPhotoDataUrl = "";
-
-  const customLogos = {
-    smart: safeGet("ms_logo_smart", ""),
-    simbaredu: safeGet("ms_logo_simbaredu", ""),
-    chikara: safeGet("ms_logo_chikara", "")
-  };
-
-  function handleLogoUpload(key, event) {
-    const file = event && event.target && event.target.files && event.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = String(e.target.result || "");
-      customLogos[key] = dataUrl;
-      safeSet(`ms_logo_${key}`, dataUrl);
-      setInductionStatus(`Saved ${key.toUpperCase()} logo (${file.name}).`, false);
-    };
-    reader.readAsDataURL(file);
-  }
+  let activeQrPayloadText = "";
 
   function setInductionStatus(message, isWarn = false) {
     const el = document.getElementById("indSyncStatus");
@@ -675,325 +629,40 @@
     el.classList.remove("hidden");
   }
 
-  function handleIndPhotoChange(event) {
-    const file = event && event.target && event.target.files && event.target.files[0];
-    if (!file) {
-      capturedIndPhotoDataUrl = "";
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      capturedIndPhotoDataUrl = String(e.target.result || "");
-      setInductionStatus(`Photo ready (${file.name}).`, false);
-    };
-    reader.readAsDataURL(file);
+  function buildQrImageUrl(payload) {
+    return `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=${encodeURIComponent(String(payload || ""))}`;
   }
 
-  function formatDisplayIssueDate(isoDateStr) {
-    const raw = String(isoDateStr || getLocalDateStr()).trim();
-    const parts = raw.split("-");
-    if (parts.length === 3) {
-      const months = [
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
-      ];
-      const day = parseInt(parts[2], 10);
-      const month = months[(parseInt(parts[1], 10) || 1) - 1] || parts[1];
-      const year = parts[0];
-      if (!Number.isNaN(day)) return `${day} ${month} ${year}`;
-    }
-    return raw;
-  }
+  function showQrCard(rec) {
+    const payload = rec.qrPayload || `${rec.inductionId || rec.workerId}|${rec.fullName}|${rec.idPassportNo || ""}|${rec.subcontractor || ""}|${rec.trade || ""}`;
+    const qrUrl = rec.qrImageUrl || buildQrImageUrl(payload);
+    activeQrPayloadText = payload;
 
-  function loadImageSafe(src) {
-    return new Promise((resolve) => {
-      if (!src) return resolve(null);
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
-      img.src = src;
-    });
-  }
-
-  function drawCoverImage(ctx, img, x, y, w, h) {
-    if (!img) return;
-    const iw = img.naturalWidth || img.width || 1;
-    const ih = img.naturalHeight || img.height || 1;
-    const scale = Math.max(w / iw, h / ih);
-    const sw = iw * scale;
-    const sh = ih * scale;
-    const dx = x + (w - sw) / 2;
-    const dy = y + (h - sh) / 2;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
-    ctx.drawImage(img, dx, dy, sw, sh);
-    ctx.restore();
-  }
-
-  function drawContainImage(ctx, img, x, y, w, h) {
-    if (!img) return;
-    const iw = img.naturalWidth || img.width || 1;
-    const ih = img.naturalHeight || img.height || 1;
-    const scale = Math.min(w / iw, h / ih);
-    const sw = iw * scale;
-    const sh = ih * scale;
-    const dx = x + (w - sw) / 2;
-    const dy = y + (h - sh) / 2;
-    ctx.drawImage(img, dx, dy, sw, sh);
-  }
-
-  function drawSmartFallback(ctx, x, y, w, h) {
-    ctx.save();
-    ctx.fillStyle = "#dc2626";
-    ctx.font = "900 32px Arial, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText("SMART", x, y + h / 2 - 4);
-    ctx.fillStyle = "#334155";
-    ctx.font = "700 12px Arial, sans-serif";
-    ctx.fillText("BUILDING SOLUTIONS", x, y + h / 2 + 18);
-    ctx.restore();
-  }
-
-  function drawSimbareduFallback(ctx, x, y, w, h) {
-    ctx.save();
-    ctx.fillStyle = "#dc2626";
-    ctx.font = "900 22px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("SIMBAREDU", x + w / 2, y + h / 2 - 5);
-    ctx.fillStyle = "#475569";
-    ctx.font = "700 11px Arial, sans-serif";
-    ctx.fillText("CONSTRUCTION", x + w / 2, y + h / 2 + 14);
-    ctx.restore();
-  }
-
-  function drawChikaraFallback(ctx, x, y, w, h) {
-    ctx.save();
-    ctx.fillStyle = "#dc2626";
-    ctx.font = "900 22px Arial, sans-serif";
-    ctx.textAlign = "right";
-    ctx.textBaseline = "middle";
-    ctx.fillText("CHIKARA", x + w, y + h / 2 - 5);
-    ctx.fillStyle = "#475569";
-    ctx.font = "700 11px Arial, sans-serif";
-    ctx.fillText("CIVIL CONSTRUCTION", x + w, y + h / 2 + 14);
-    ctx.restore();
-  }
-
-  async function renderPrintableIdCard(rec) {
-    // 15.9 cm x 4.2 cm at 300 DPI -> 1878 x 496 px, split cleanly at 8.0 cm (945 px) for back-to-back fold
-    const canvas = document.getElementById("idCardCanvas");
-    if (!canvas) return;
-    const W = 1878;
-    const H = 496;
-    canvas.width = W;
-    canvas.height = H;
-
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, W, H);
-
-    const foldX = Math.round((8.0 / 15.9) * W); // 8.0 cm fold line (945 px)
-    const boxY = 8;
-    const boxH = H - 16;
-
-    // Two equal/fold-aligned red boxes meeting cleanly at 8.0 cm
-    const leftX = 8;
-    const leftW = foldX - 12;
-    const rightX = foldX + 4;
-    const rightW = W - rightX - 8;
-
-    ctx.strokeStyle = "#ff2a00";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(leftX, boxY, leftW, boxH);
-    ctx.strokeRect(rightX, boxY, rightW, boxH);
-
-    // Subtle dashed fold guide at 8.0 cm
-    ctx.save();
-    ctx.setLineDash([8, 6]);
-    ctx.strokeStyle = "#94a3b8";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(foldX, 0);
-    ctx.lineTo(foldX, H);
-    ctx.stroke();
-    ctx.restore();
-
-    // Header logos spaced neatly across top of Left Box (0 to 8.0 cm)
-    const headerY = boxY + 10;
-    const headerH = 74;
-    const logoPad = 14;
-    const headerInnerW = leftW - logoPad * 2;
-    const slotGap = 10;
-    const slotW = Math.floor((headerInnerW - slotGap * 2) / 3);
-
-    const [smartImg, simbaImg, chikaraImg] = await Promise.all([
-      loadImageSafe(customLogos.smart),
-      loadImageSafe(customLogos.simbaredu),
-      loadImageSafe(customLogos.chikara)
-    ]);
-
-    const slot1X = leftX + logoPad;
-    const slot2X = slot1X + slotW + slotGap;
-    const slot3X = slot2X + slotW + slotGap;
-
-    if (smartImg) drawContainImage(ctx, smartImg, slot1X, headerY, slotW, headerH);
-    else drawSmartFallback(ctx, slot1X, headerY, slotW, headerH);
-
-    if (simbaImg) drawContainImage(ctx, simbaImg, slot2X, headerY, slotW, headerH);
-    else drawSimbareduFallback(ctx, slot2X, headerY, slotW, headerH);
-
-    if (chikaraImg) drawContainImage(ctx, chikaraImg, slot3X, headerY, slotW, headerH);
-    else drawChikaraFallback(ctx, slot3X, headerY, slotW, headerH);
-
-    // Left 6-row table: Row 1 is "Site Name" (replacing Induction No)
-    const tableX = leftX + 12;
-    const tableY = boxY + 92;
-    const photoW = 195;
-    const photoGap = 10;
-    const tableW = (leftX + leftW - 12) - tableX - photoW - photoGap;
-    const labelColW = Math.round(tableW * 0.40);
-    const valColW = tableW - labelColW;
-    const rowH = Math.floor((boxY + boxH - 12 - tableY) / 6);
-
-    const siteNameVal = String(rec.site || "").trim() || String(rec.subcontractor || "").trim() || "Site";
-    const companyVal = String(rec.subcontractor || "").trim() || "";
-
-    const rows = [
-      ["Site Name", siteNameVal],
-      ["ID Number", rec.idPassportNo || ""],
-      ["Issue Date", formatDisplayIssueDate(rec.inductionDate)],
-      ["Name", rec.fullName || ""],
-      ["Company", companyVal],
-      ["Job Description", rec.trade || ""]
-    ];
-
-    rows.forEach(([label, val], idx) => {
-      const ry = tableY + idx * rowH;
-      ctx.strokeStyle = "#111827";
-      ctx.lineWidth = 2.2;
-      ctx.strokeRect(tableX, ry, labelColW, rowH);
-      ctx.strokeRect(tableX + labelColW, ry, valColW, rowH);
-
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 19px Arial, sans-serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, tableX + 12, ry + rowH / 2 + 1, labelColW - 18);
-
-      ctx.fillStyle = "#1e293b";
-      ctx.font = "500 18px Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(String(val), tableX + labelColW + valColW / 2, ry + rowH / 2 + 1, valColW - 14);
-    });
-
-    // Worker photo beside the table on the left half
-    const photoX = tableX + tableW + photoGap;
-    const photoY = tableY + 18;
-    const photoH = rowH * 6 - 24;
-
-    ctx.fillStyle = "#f1f5f9";
-    ctx.fillRect(photoX, photoY, photoW, photoH);
-    const photoImg = await loadImageSafe(rec.photoDataUrl || "");
-    if (photoImg) {
-      drawCoverImage(ctx, photoImg, photoX, photoY, photoW, photoH);
-    } else {
-      ctx.fillStyle = "#64748b";
-      ctx.font = "600 18px Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("NO PHOTO", photoX + photoW / 2, photoY + photoH / 2);
-    }
-
-    // Right panel (8.0 cm to 15.9 cm): "Induction ✓", then "Induction No" ABOVE QR code
-    const indBoxW = 215;
-    const indBoxH = 54;
-    const chkSize = 54;
-    const chkGap = 18;
-    const topGroupW = indBoxW + chkGap + chkSize;
-    const indBoxX = rightX + Math.round((rightW - topGroupW) / 2);
-    const indBoxY = boxY + 24;
-
-    ctx.strokeStyle = "#111827";
-    ctx.lineWidth = 2.8;
-    ctx.strokeRect(indBoxX, indBoxY, indBoxW, indBoxH);
-
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "600 28px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("Induction", indBoxX + indBoxW / 2, indBoxY + indBoxH / 2 + 1);
-
-    const chkBoxX = indBoxX + indBoxW + chkGap;
-    const chkBoxY = indBoxY;
-    ctx.strokeRect(chkBoxX, chkBoxY, chkSize, chkSize);
-
-    ctx.strokeStyle = "#16a34a";
-    ctx.lineWidth = 7;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.moveTo(chkBoxX + 10, chkBoxY + 30);
-    ctx.lineTo(chkBoxX + 24, chkBoxY + 44);
-    ctx.lineTo(chkBoxX + 66, chkBoxY - 8);
-    ctx.stroke();
-
-    // Induction No. placed clearly ABOVE the QR code
-    const shortIndNo = String(rec.inductionId || rec.workerId || "")
-      .replace(/^Ind\s*No\.?\s*/i, "Ind ")
-      .trim();
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "bold 28px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(shortIndNo || "Ind 001", rightX + rightW / 2, boxY + 116);
-
-    // QR code below Induction No.
-    const qrSize = 215;
-    const qrX = rightX + Math.round((rightW - qrSize) / 2);
-    const qrY = boxY + 145;
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(rec.qrPayload || "")}`;
-    const qrImg = await loadImageSafe(qrUrl);
-    if (qrImg) {
-      drawContainImage(ctx, qrImg, qrX, qrY, qrSize, qrSize);
-    }
-
-    const cardPngUrl = canvas.toDataURL("image/png");
+    const img = document.getElementById("qrImagePreview");
     const dl = document.getElementById("qrDownloadBtn");
     const safePrefix = String(rec.inductionId || rec.workerId || "ID").replace(/[^a-zA-Z0-9]+/g, "_");
-    dl.href = cardPngUrl;
-    dl.download = `${safePrefix}_${String(rec.fullName || "Worker").replace(/\s+/g, "_")}_ID_Card.png`;
-    document.getElementById("qrResultTitle").textContent = `${rec.fullName} (${rec.inductionId})`;
-    document.getElementById("qrResultPayload").textContent = rec.qrPayload;
-    document.getElementById("idCardCopyStatus").textContent = "";
+
+    img.src = qrUrl;
+    dl.href = qrUrl;
+    dl.download = `${safePrefix}_${String(rec.fullName || "Worker").replace(/\s+/g, "_")}_QR.png`;
+    document.getElementById("qrResultTitle").textContent = `${rec.fullName} (${rec.inductionId || rec.workerId})`;
+    document.getElementById("qrResultPayload").textContent = payload;
+    document.getElementById("qrActionStatus").textContent = "";
     document.getElementById("qrResultCard").classList.remove("hidden");
   }
 
-  async function copyIdCardAsPicture() {
-    const statusEl = document.getElementById("idCardCopyStatus");
-    const canvas = document.getElementById("idCardCanvas");
-    if (!canvas) return;
-
+  async function copyQrPayloadText() {
+    const statusEl = document.getElementById("qrActionStatus");
+    if (!activeQrPayloadText) return;
     try {
-      if (navigator.clipboard && typeof window.ClipboardItem === "function") {
-        const blob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
-        if (blob) {
-          await navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
-          if (statusEl) {
-            statusEl.textContent = "ID card copied as picture (15.9 cm × 4.2 cm, 8.0 cm fold). Paste directly into Word.";
-          }
-          return;
-        }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(activeQrPayloadText);
+        if (statusEl) statusEl.textContent = "QR payload copied to clipboard.";
+        return;
       }
-      throw new Error("Clipboard image API unavailable");
+      throw new Error("Clipboard API unavailable");
     } catch (e) {
-      if (statusEl) {
-        statusEl.textContent = "Direct clipboard copy not supported here — tap 'Download ID Card PNG' and insert into Word.";
-      }
+      if (statusEl) statusEl.textContent = `Copy manually: ${activeQrPayloadText}`;
     }
   }
 
@@ -1174,12 +843,22 @@
       }
 
       if (Array.isArray(data.inductions)) {
-        const pendingIds = new Set(pendingInductions.map(p => String(p.inductionId || p.workerId).toUpperCase()));
-        const merged = [
-          ...pendingInductions,
-          ...data.inductions.filter(r => !pendingIds.has(String(r.inductionId || r.workerId).toUpperCase()))
-        ];
-        inductionHistory = merged;
+        const pendingIds = new Set(pendingInductions.map(p => String(p.inductionId || p.workerId).trim().toUpperCase()));
+        const activePending = inductionHistory.filter(r =>
+          pendingIds.has(String(r.inductionId || r.workerId).trim().toUpperCase())
+        );
+        const serverNormalized = data.inductions.map(r => {
+          const idVal = formatIndNo(parseIndNumber(r.inductionId || r.workerId) || 1);
+          const payload = r.qrPayload || `${idVal}|${r.fullName || ""}|${r.idPassportNo || ""}|${r.subcontractor || ""}|${r.trade || ""}`;
+          return {
+            ...r,
+            inductionId: idVal,
+            workerId: idVal,
+            qrPayload: payload,
+            qrImageUrl: r.qrImageUrl || buildQrImageUrl(payload)
+          };
+        });
+        inductionHistory = [...activePending, ...serverNormalized];
         safeSet("ms_ind_history", JSON.stringify(inductionHistory));
         renderInductionTable();
         refreshCounters();
@@ -1196,6 +875,7 @@
   function populateTbts(scripts) {
     tbtList = scripts;
     const sel = document.getElementById("tbtTopicSelect");
+    const currentVal = sel.value;
     sel.innerHTML = '<option value="">-- Choose TBT Topic --</option>';
     scripts.forEach((item, idx) => {
       const opt = document.createElement("option");
@@ -1203,6 +883,8 @@
       opt.textContent = `${item.week ? "[" + item.week + "] " : ""}${item.title || item.id}`;
       sel.appendChild(opt);
     });
+    if (currentVal !== "") sel.value = currentVal;
+    onSelectTbtTopic();
   }
 
   function onSelectTbtTopic() {
@@ -1268,7 +950,7 @@
     sigHasStrokes = false;
   }
 
-  async function saveInductionRecord() {
+  function saveInductionRecord() {
     const nextAssignedId = computeNextLocalInductionId();
     const parsedCurrent = parseIndNumber(document.getElementById("indWorkerId").value);
     const currentNum = parsedCurrent > 0 ? parsedCurrent : parseIndNumber(nextAssignedId);
@@ -1285,6 +967,8 @@
     }
 
     const qrPayload = `${inductionId}|${fullName}|${idPassportNo}|${subcontractor}|${trade}`;
+    const qrImageUrl = buildQrImageUrl(qrPayload);
+
     const rec = {
       inductionDate: document.getElementById("indDate").value,
       site: document.getElementById("indSite").value.trim(),
@@ -1296,11 +980,10 @@
       trade,
       inductedBy: document.getElementById("indBy").value.trim(),
       ppeMedicalCleared: document.getElementById("indPpeFit").value,
-      specialDiet: document.getElementById("indDiet").value,
       medicalRestrictions: document.getElementById("indMedical").value.trim() || "None",
       status: "Active",
       qrPayload,
-      photoDataUrl: capturedIndPhotoDataUrl,
+      qrImageUrl,
       signatureDataUrl: sigHasStrokes ? sigCanvas.toDataURL("image/png") : "",
       signatureCaptured: sigHasStrokes,
       notes: document.getElementById("indNotes").value.trim()
@@ -1314,20 +997,26 @@
 
     renderInductionTable();
     refreshCounters();
-    await renderPrintableIdCard(rec);
+    showQrCard(rec);
 
     document.getElementById("indFullName").value = "";
     document.getElementById("indIdOrPassport").value = "";
     document.getElementById("indTrade").value = "";
     document.getElementById("indMedical").value = "";
     document.getElementById("indNotes").value = "";
-    document.getElementById("indPhotoInput").value = "";
-    capturedIndPhotoDataUrl = "";
     clearIndSig();
     populateNextInductionId(true);
 
-    setInductionStatus(`Saved ${fullName} (${inductionId}) locally. Syncing to Google Sheets...`, false);
+    setInductionStatus(`Saved ${fullName} (${inductionId}) and generated QR. Syncing to Google Sheets...`, false);
     if (navigator.onLine) syncInductions();
+  }
+
+  function inspectInductionQr(index) {
+    const rec = inductionHistory[index];
+    if (!rec) return;
+    document.getElementById("inductionFormArea").classList.remove("hidden");
+    showQrCard(rec);
+    document.getElementById("qrResultCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   function renderInductionTable() {
@@ -1336,14 +1025,14 @@
       tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No inductions recorded yet.</td></tr>';
       return;
     }
-    tbody.innerHTML = inductionHistory.map(r => `
+    tbody.innerHTML = inductionHistory.map((r, idx) => `
       <tr>
         <td>${escapeHtml(r.inductionId || r.workerId)}</td>
         <td>${escapeHtml(r.fullName)}</td>
         <td>${escapeHtml(r.idPassportNo || "")}</td>
-        <td>${escapeHtml(r.specialDiet)}</td>
+        <td>${escapeHtml(r.subcontractor || "")}</td>
         <td>${escapeHtml(r.medicalRestrictions)}</td>
-        <td>${(r.signatureDataUrl || r.signatureCaptured) ? "Yes" : "No"}</td>
+        <td><button type="button" class="btn btn-light" onclick="inspectInductionQr(${idx})">View QR</button></td>
       </tr>
     `).join("");
   }
@@ -1358,17 +1047,16 @@
       return;
     }
 
-    setInductionStatus(`Syncing ${pendingInductions.length} induction(s) to Google Sheets...`, false);
+    setInductionStatus(`Syncing ${pendingInductions.length} induction(s) & QR codes to Google Sheets...`, false);
     const left = [];
     let syncedNow = 0;
 
     for (const item of pendingInductions) {
-      const { photoDataUrl, ...payloadItem } = item;
       try {
         const data = await postToScript({
           action: "induct",
           inductionCode: SERVER_INDUCTION_CODE,
-          induction: payloadItem
+          induction: item
         });
         if (!data || !data.ok) {
           left.push(item);
@@ -1390,7 +1078,7 @@
     refreshCounters();
 
     if (left.length === 0) {
-      setInductionStatus(`Synced ${syncedNow} induction(s) to Google Sheets (Induction_Register & Worker_Roster).`, false);
+      setInductionStatus(`Synced ${syncedNow} induction(s) & QR backups to Google Sheets.`, false);
       await loadBackendData();
     } else {
       setInductionStatus(`Synced ${syncedNow}, ${left.length} still queued. Check Apps Script deployment access ("Anyone").`, true);
@@ -1525,7 +1213,7 @@
     } catch (err) {
       await stopCamera();
       if (target === "tbt" || target === "dsti") {
-        showScanToast(target, "Safari camera blocked or unavailable. Check Safari Camera permission or use manual entry below.", true);
+        showScanToast(target, "Camera blocked or unavailable. Check browser camera permission or use manual entry below.", true);
       }
     } finally {
       isCameraStarting = false;
