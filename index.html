@@ -247,15 +247,16 @@
             <input type="date" id="indDate" />
           </div>
           <div>
-            <label for="indWorkerId">Induction ID (Auto-Generated)</label>
-            <div class="pin-row">
-              <input type="text" id="indWorkerId" class="auto-id" readonly value="WRK-001" />
-              <button type="button" class="btn btn-light" onclick="toggleManualIdEdit()">Edit</button>
-            </div>
+            <label for="indWorkerId">Ind No.</label>
+            <input type="text" id="indWorkerId" class="auto-id" readonly value="Ind No. 001" />
           </div>
           <div>
             <label for="indFullName">Full Name (First Name &amp; Surname)</label>
             <input type="text" id="indFullName" placeholder="e.g. First Name Surname" />
+          </div>
+          <div>
+            <label for="indIdOrPassport">National ID / Passport No.</label>
+            <input type="text" id="indIdOrPassport" placeholder="e.g. 63-123456A78 or Passport No." />
           </div>
           <div>
             <label for="indSubcontractor">Company / Subcontractor</label>
@@ -322,15 +323,16 @@
         <table>
           <thead>
             <tr>
-              <th>Induction ID</th>
+              <th>Ind No.</th>
               <th>Name</th>
+              <th>ID / Passport</th>
               <th>Diet</th>
               <th>Medical Restriction</th>
               <th>Sig</th>
             </tr>
           </thead>
           <tbody id="inductionTableBody">
-            <tr><td colspan="5" style="color:var(--muted);">No inductions recorded in this session yet.</td></tr>
+            <tr><td colspan="6" style="color:var(--muted);">No inductions recorded in this session yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -385,7 +387,7 @@
       <div id="tbtCameraBox" class="scanner-box hidden"></div>
 
       <div class="pin-row field-gap">
-        <input type="text" id="tbtManualInput" placeholder="Manual TBT entry: WRK-001|First Surname|Company|Trade" />
+        <input type="text" id="tbtManualInput" placeholder="Manual TBT entry: Ind No. 001|First Surname|ID/Passport|Company|Trade" />
         <button type="button" class="btn btn-light" onclick="addManualTbt()">Add</button>
       </div>
 
@@ -393,7 +395,7 @@
         <table>
           <thead>
             <tr>
-              <th>Induction ID</th>
+              <th>Ind No.</th>
               <th>Name</th>
               <th>Company / Subcontractor</th>
               <th>Time</th>
@@ -465,7 +467,7 @@
         </div>
         <div>
           <label for="dstiControls">PRECAUTIONS:</label>
-          <textarea id="dstiControls" rows="4" placeholder="Required precautions & controls..."></textarea>
+          <textarea id="dstiControls" rows="4" placeholder="Required precautions &amp; controls..."></textarea>
         </div>
       </div>
 
@@ -476,7 +478,7 @@
       <div id="dstiCameraBox" class="scanner-box hidden"></div>
 
       <div class="pin-row field-gap">
-        <input type="text" id="dstiManualInput" placeholder="Manual crew entry: WRK-002|First Surname|Company|Trade" />
+        <input type="text" id="dstiManualInput" placeholder="Manual crew entry: Ind No. 002|First Surname|ID/Passport|Company|Trade" />
         <button type="button" class="btn btn-light" onclick="addManualDsti()">Add Crew</button>
       </div>
 
@@ -484,7 +486,7 @@
         <table>
           <thead>
             <tr>
-              <th>Indu No.</th>
+              <th>Ind No.</th>
               <th>Name</th>
               <th>Company / Subcontractor</th>
               <th>Time</th>
@@ -580,7 +582,7 @@
     renderDstiTable();
     refreshCounters();
     updateNetBadge();
-    populateNextInductionId();
+    populateNextInductionId(true);
     loadBackendData();
   });
 
@@ -603,25 +605,27 @@
     document.getElementById("dstiQueueBadge").textContent = pendingDsti.length;
   }
 
-  // ==================== AUTO INDUCTION ID ====================
-  function parseWrkNumber(idStr) {
-    const match = String(idStr || "").trim().match(/^WRK-(\d+)$/i);
-    if (!match) return 0;
-    const n = parseInt(match[1], 10);
-    return isNaN(n) ? 0 : n;
+  // ==================== CONTINUOUS AUTO IND NO. ====================
+  function parseIndNumber(idStr) {
+    const cleaned = String(idStr || "").trim();
+    const indMatch = cleaned.match(/^Ind\s*No\.?\s*(\d+)$/i);
+    if (indMatch) return parseInt(indMatch[1], 10) || 0;
+    const wrkMatch = cleaned.match(/^WRK-(\d+)$/i);
+    if (wrkMatch) return parseInt(wrkMatch[1], 10) || 0;
+    return 0;
   }
 
-  function formatWrkCode(num) {
-    return `WRK-${String(Math.max(1, num)).padStart(3, "0")}`;
+  function formatIndNo(num) {
+    return `Ind No. ${String(Math.max(1, parseInt(num, 10) || 1)).padStart(3, "0")}`;
   }
 
   function computeNextLocalInductionId() {
     let maxNum = serverNextIdNum - 1;
     [...inductionHistory, ...pendingInductions].forEach(rec => {
-      const n = parseWrkNumber(rec.inductionId || rec.workerId);
+      const n = parseIndNumber(rec.inductionId || rec.workerId);
       if (n > maxNum) maxNum = n;
     });
-    return formatWrkCode(Math.max(0, maxNum) + 1);
+    return formatIndNo(Math.max(0, maxNum) + 1);
   }
 
   function populateNextInductionId(forceReset = false) {
@@ -629,22 +633,6 @@
     if (!input) return;
     if (forceReset || !input.value.trim()) {
       input.value = computeNextLocalInductionId();
-    }
-  }
-
-  function toggleManualIdEdit() {
-    const input = document.getElementById("indWorkerId");
-    const isNowEditable = input.hasAttribute("readonly");
-    if (isNowEditable) {
-      input.removeAttribute("readonly");
-      input.classList.remove("auto-id");
-      input.focus();
-    } else {
-      input.setAttribute("readonly", "readonly");
-      input.classList.add("auto-id");
-      if (!input.value.trim()) {
-        input.value = computeNextLocalInductionId();
-      }
     }
   }
 
@@ -672,7 +660,7 @@
         populateTbts(data.scripts);
       }
 
-      const srvNum = parseWrkNumber(data.nextInductionId);
+      const srvNum = parseIndNumber(data.nextInductionId);
       if (srvNum > 0) {
         serverNextIdNum = Math.max(serverNextIdNum, srvNum);
         localStorage.setItem("ms_server_next_id_num", String(serverNextIdNum));
@@ -757,26 +745,28 @@
   }
 
   function saveInductionRecord() {
-    let inductionId = document.getElementById("indWorkerId").value.trim().toUpperCase();
-    if (!inductionId) {
-      inductionId = computeNextLocalInductionId();
-    }
+    const nextAssignedId = computeNextLocalInductionId();
+    const parsedCurrent = parseIndNumber(document.getElementById("indWorkerId").value);
+    const inductionId = parsedCurrent > 0 ? formatIndNo(parsedCurrent) : nextAssignedId;
+
     const fullName = document.getElementById("indFullName").value.trim();
+    const idPassportNo = document.getElementById("indIdOrPassport").value.trim();
     const subcontractor = document.getElementById("indSubcontractor").value.trim();
     const trade = document.getElementById("indTrade").value.trim();
 
-    if (!fullName || !subcontractor || !trade) {
-      alert("Enter Full Name, Company/Subcontractor, and Trade.");
+    if (!fullName || !idPassportNo || !subcontractor || !trade) {
+      alert("Enter Full Name, National ID / Passport No., Company/Subcontractor, and Trade.");
       return;
     }
 
-    const qrPayload = `${inductionId}|${fullName}|${subcontractor}|${trade}`;
+    const qrPayload = `${inductionId}|${fullName}|${idPassportNo}|${subcontractor}|${trade}`;
     const rec = {
       inductionDate: document.getElementById("indDate").value,
       site: document.getElementById("indSite").value.trim(),
       inductionId,
       workerId: inductionId,
       fullName,
+      idPassportNo,
       subcontractor,
       trade,
       inductedBy: document.getElementById("indBy").value.trim(),
@@ -803,18 +793,16 @@
     document.getElementById("qrResultImg").src = qrUrl;
     const dl = document.getElementById("qrDownloadBtn");
     dl.href = qrUrl;
-    dl.download = `${inductionId}_${fullName.replace(/\s+/g, "_")}_QR.png`;
+    const safeFilePrefix = inductionId.replace(/[^a-zA-Z0-9]+/g, "_");
+    dl.download = `${safeFilePrefix}_${fullName.replace(/\s+/g, "_")}_QR.png`;
     document.getElementById("qrResultCard").classList.remove("hidden");
 
     document.getElementById("indFullName").value = "";
+    document.getElementById("indIdOrPassport").value = "";
     document.getElementById("indTrade").value = "";
     document.getElementById("indMedical").value = "";
     document.getElementById("indNotes").value = "";
     clearIndSig();
-
-    const idInput = document.getElementById("indWorkerId");
-    idInput.setAttribute("readonly", "readonly");
-    idInput.classList.add("auto-id");
     populateNextInductionId(true);
 
     if (navigator.onLine) syncInductions();
@@ -823,13 +811,14 @@
   function renderInductionTable() {
     const tbody = document.getElementById("inductionTableBody");
     if (!inductionHistory.length) {
-      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No inductions recorded in this session yet.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No inductions recorded in this session yet.</td></tr>';
       return;
     }
     tbody.innerHTML = inductionHistory.map(r => `
       <tr>
         <td>${escapeHtml(r.inductionId || r.workerId)}</td>
         <td>${escapeHtml(r.fullName)}</td>
+        <td>${escapeHtml(r.idPassportNo || "")}</td>
         <td>${escapeHtml(r.specialDiet)}</td>
         <td>${escapeHtml(r.medicalRestrictions)}</td>
         <td>${r.signatureDataUrl ? "Yes" : "No"}</td>
@@ -857,7 +846,7 @@
         if (!data.ok) {
           left.push(item);
         } else {
-          const srvNum = parseWrkNumber(data.nextInductionId);
+          const srvNum = parseIndNumber(data.nextInductionId);
           if (srvNum > serverNextIdNum) {
             serverNextIdNum = srvNum;
             localStorage.setItem("ms_server_next_id_num", String(serverNextIdNum));
@@ -877,11 +866,15 @@
   // ==================== CAMERA & ATTENDANCE ====================
   function parseQrText(raw) {
     const p = raw.split("|").map(s => s.trim());
+    const rawId = p[0] || "UNKNOWN";
+    const parsedNum = parseIndNumber(rawId);
+    const hasIdPassportField = p.length >= 5;
     return {
-      workerId: (p[0] || "UNKNOWN").toUpperCase(),
+      workerId: parsedNum > 0 ? formatIndNo(parsedNum) : rawId.toUpperCase(),
       fullName: p[1] || raw,
-      subcontractor: p[2] || "General",
-      trade: p[3] || "Worker"
+      idPassportNo: hasIdPassportField ? (p[2] || "") : "",
+      subcontractor: hasIdPassportField ? (p[3] || "General") : (p[2] || "General"),
+      trade: hasIdPassportField ? (p[4] || "Worker") : (p[3] || "Worker")
     };
   }
 
@@ -944,7 +937,7 @@
   function addScannedPerson(mode, raw) {
     const person = parseQrText(raw);
     const list = mode === "tbt" ? tbtAttendance : dstiAttendance;
-    if (list.some(item => item.workerId === person.workerId)) {
+    if (list.some(item => item.workerId.toUpperCase() === person.workerId.toUpperCase())) {
       alert(`${person.fullName} (${person.workerId}) is already listed.`);
       return;
     }
@@ -1065,7 +1058,7 @@
       alert("No TBT attendees to export.");
       return;
     }
-    const header = ["InductionID", "FullName", "Subcontractor", "Trade", "Time"];
+    const header = ["IndNo", "FullName", "Subcontractor", "Trade", "Time"];
     const lines = [header.join(",")].concat(
       tbtAttendance.map(w => [w.workerId, w.fullName, w.subcontractor, w.trade, w.time || ""].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
     );
@@ -1094,7 +1087,7 @@
 
     const body = tbtAttendance.map((w, i) => [i + 1, w.workerId, w.fullName, w.subcontractor, w.time || ""]);
     if (typeof doc.autoTable === "function") {
-      doc.autoTable({ startY: 28, head: [["#", "Induction ID", "Name", "Subcontractor", "Time"]], body });
+      doc.autoTable({ startY: 28, head: [["#", "Ind No.", "Name", "Subcontractor", "Time"]], body });
     }
     doc.save(`TBT_Attendance_${new Date().toISOString().split("T")[0]}.pdf`);
   }
@@ -1180,7 +1173,6 @@
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const data = collectDstiFormData();
 
-    // Left Half: DAILY SUPERVISORS TASK INSTRUCTION
     const leftX = 10;
     const leftW = 135;
     let y = 12;
@@ -1286,14 +1278,12 @@
     doc.text(`Print Name: ${data.sheqName}`, leftX + 24, y + 5.8);
     doc.text("Signature:", leftX + 76, y + 5.8);
 
-    // Center Divider
     doc.setDrawColor(120, 120, 120);
     doc.setLineWidth(1.2);
     doc.line(148.5, 8, 148.5, 200);
     doc.setDrawColor(40, 40, 40);
     doc.setLineWidth(0.2);
 
-    // Right Half: Attendance register
     const rightX = 156;
     const rightW = 131;
     doc.setFont("helvetica", "bold");
