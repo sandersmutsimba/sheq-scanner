@@ -235,11 +235,11 @@
     <div class="net-badge" id="netBadge">Checking status...</div>
   </div>
 
-  <!-- ==================== PAGE 1: INDUCTION REGISTER & QR GENERATOR ==================== -->
+  <!-- ==================== PAGE 1: INDUCTION REGISTER & QR BACKUP ==================== -->
   <section id="panel-induction" class="page-panel active">
     <div class="section-card">
       <div class="section-header">
-        <span>1. Induction Register &amp; QR Generator</span>
+        <span>1. Induction Register &amp; QR Backup</span>
         <span class="count-pill" id="indCountPill">0 Inducted</span>
       </div>
 
@@ -817,6 +817,7 @@
     }
   }
 
+  // Reflects deletions made directly in Induction_Records on Google Sheets
   async function loadBackendData() {
     const cached = JSON.parse(safeGet("ms_cached_tbts", "[]"));
     if (cached.length) populateTbts(cached);
@@ -1007,7 +1008,7 @@
     clearIndSig();
     populateNextInductionId(true);
 
-    setInductionStatus(`Saved ${fullName} (${inductionId}) and generated QR. Syncing to Google Sheets...`, false);
+    setInductionStatus(`Saved ${fullName} (${inductionId}) and backed up QR to Google Sheets.`, false);
     if (navigator.onLine) syncInductions();
   }
 
@@ -1039,7 +1040,7 @@
 
   async function syncInductions() {
     if (!pendingInductions.length) {
-      setInductionStatus("All inductions are synced to Google Sheets.", false);
+      setInductionStatus("All inductions and QR backups are synced to Google Sheets.", false);
       return;
     }
     if (!hasValidScriptUrl()) {
@@ -1047,7 +1048,7 @@
       return;
     }
 
-    setInductionStatus(`Syncing ${pendingInductions.length} induction(s) & QR codes to Google Sheets...`, false);
+    setInductionStatus(`Syncing ${pendingInductions.length} induction(s) & QR backups to Google Sheets...`, false);
     const left = [];
     let syncedNow = 0;
 
