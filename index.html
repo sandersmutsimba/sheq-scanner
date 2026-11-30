@@ -151,10 +151,10 @@
     .pin-row { display: flex; gap: 8px; align-items: center; }
     .pin-row input { flex: 1; }
 
-    /* Scan Feedback Banner */
+    /* Scan / Sync Feedback Banner */
     .scan-toast {
       margin: 8px auto;
-      max-width: 440px;
+      max-width: 100%;
       padding: 8px 12px;
       border-radius: 7px;
       font-size: 0.84rem;
@@ -322,6 +322,7 @@
             <button type="button" class="btn" onclick="saveInductionRecord()">Save &amp; Generate QR ID</button>
             <button type="button" class="btn" onclick="syncInductions()">Sync Inductions (<span id="indPendingCount">0</span>)</button>
           </div>
+          <div id="indSyncStatus" class="scan-toast hidden"></div>
         </div>
 
         <div id="qrResultCard" class="qr-card hidden">
@@ -574,6 +575,24 @@
     return `${y}-${m}-${d}`;
   }
 
+  function hasValidScriptUrl() {
+    return Boolean(SCRIPT_URL) && !SCRIPT_URL.includes("YOUR_GOOGLE") && SCRIPT_URL.startsWith("https://");
+  }
+
+  async function postToScript(payloadObj) {
+    const res = await fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payloadObj)
+    });
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      throw new Error("Non-JSON response from Apps Script");
+    }
+  }
+
   let tbtList = [];
   let highestIssuedIdNum = parseInt(localStorage.getItem("ms_highest_id_num") || "0", 10) || 0;
   let inductionHistory = JSON.parse(localStorage.getItem("ms_ind_history") || "[]");
@@ -590,6 +609,14 @@
   let lastScanCooldownKey = "";
   let lastScanCooldownTime = 0;
   let audioCtx = null;
+
+  function setInductionStatus(message, isWarn = false) {
+    const el = document.getElementById("indSyncStatus");
+    if (!el) return;
+    el.textContent = message;
+    el.className = `scan-toast ${isWarn ? "dup" : "ok"}`;
+    el.classList.remove("hidden");
+  }
 
   function ensureDailyTbtRegister() {
     const today = getLocalDateStr();
@@ -674,6 +701,7 @@
   window.addEventListener("online", () => {
     updateNetBadge();
     loadBackendData();
+    if (pendingInductions.length) syncInductions();
   });
   window.addEventListener("offline", updateNetBadge);
 
@@ -739,10 +767,14 @@
     if (cached.length) populateTbts(cached);
     populateNextInductionId(true);
 
-    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
+    if (!hasValidScriptUrl()) {
+      setInductionStatus("SCRIPT_URL placeholder still set — paste your Apps Script /exec URL to sync to Google Sheets.", true);
+      return;
+    }
+
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
+      const timer = setTimeout(() => controller.abort(), 8000);
       const res = await fetch(SCRIPT_URL, { signal: controller.signal });
       clearTimeout(timer);
       const data = await res.json();
@@ -754,8 +786,7 @@
 
       const srvNextNum = parseIndNumber(data.nextInductionId);
       if (srvNextNum > 1) {
-        const srvLastIssued = srvNextNum - 1;
-        recordIssuedIdNum(srvLastIssued);
+        recordIssuedIdNum(srvNextNum - 1);
         populateNextInductionId(true);
       }
     } catch (e) {}
@@ -783,11 +814,14 @@
   function unlockInduction() {
     const entered = document.getElementById("inductionPinInput").value.trim();
     if (entered !== INDUCTION_PIN) {
-      showScanToast("tbt", "Invalid Induction PIN.", true);
+      setInductionStatus("Invalid Induction PIN.", true);
       return;
     }
     populateNextInductionId(true);
     document.getElementById("inductionFormArea").classList.remove("hidden");
+    if (pendingInductions.length && hasValidScriptUrl()) {
+      syncInductions();
+    }
   }
 
   function lockInduction() {
@@ -846,6 +880,7 @@
     const trade = document.getElementById("indTrade").value.trim();
 
     if (!fullName || !idPassportNo || !subcontractor || !trade) {
+      setInductionStatus("Complete Full Name, National ID / Passport No., Company/Subcontractor, and Trade.", true);
       return;
     }
 
@@ -896,6 +931,7 @@
     clearIndSig();
     populateNextInductionId(true);
 
+    setInductionStatus(`Saved ${fullName} (${inductionId}) locally. Syncing to Google Sheets...`, false);
     if (navigator.onLine) syncInductions();
   }
 
@@ -918,20 +954,30 @@
   }
 
   async function syncInductions() {
-    if (!pendingInductions.length) return;
-    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
+    if (!pendingInductions.length) {
+      setInductionStatus("All inductions are synced to Google Sheets.", false);
+      return;
+    }
+    if (!hasValidScriptUrl()) {
+      setInductionStatus(`${pendingInductions.length} induction(s) queued — set a valid SCRIPT_URL in index.html to sync.`, true);
+      return;
+    }
 
+    setInductionStatus(`Syncing ${pendingInductions.length} induction(s) to Google Sheets...`, false);
     const left = [];
+    let syncedNow = 0;
+
     for (const item of pendingInductions) {
       try {
-        const res = await fetch(SCRIPT_URL, {
-          method: "POST",
-          body: JSON.stringify({ action: "induct", inductionCode: SERVER_INDUCTION_CODE, induction: item })
+        const data = await postToScript({
+          action: "induct",
+          inductionCode: SERVER_INDUCTION_CODE,
+          induction: item
         });
-        const data = await res.json();
-        if (!data.ok) {
+        if (!data || !data.ok) {
           left.push(item);
         } else {
+          syncedNow++;
           const srvNextNum = parseIndNumber(data.nextInductionId);
           if (srvNextNum > 1) {
             recordIssuedIdNum(srvNextNum - 1);
@@ -941,10 +987,17 @@
         left.push(item);
       }
     }
+
     pendingInductions = left;
     localStorage.setItem("ms_ind_pending", JSON.stringify(pendingInductions));
     populateNextInductionId(true);
     refreshCounters();
+
+    if (left.length === 0) {
+      setInductionStatus(`Synced ${syncedNow} induction(s) to Google Sheets (Induction_Register & Worker_Roster).`, false);
+    } else {
+      setInductionStatus(`Synced ${syncedNow}, ${left.length} still queued. Check Apps Script deployment access ("Anyone").`, true);
+    }
   }
 
   // ==================== SMOOTH CONTINUOUS CAMERA & ATTENDANCE ====================
@@ -1201,12 +1254,19 @@
       return;
     }
 
+    if (!hasValidScriptUrl()) {
+      pendingAttendance = batch;
+      localStorage.setItem("ms_att_pending", JSON.stringify(pendingAttendance));
+      tbtAttendance = [];
+      localStorage.setItem("ms_tbt_att", "[]");
+      renderTbtTable();
+      refreshCounters();
+      showScanToast("tbt", "Saved TBT attendance offline — set SCRIPT_URL to sync.", true);
+      return;
+    }
+
     try {
-      const res = await fetch(SCRIPT_URL, {
-        method: "POST",
-        body: JSON.stringify({ records: batch })
-      });
-      const data = await res.json();
+      const data = await postToScript({ records: batch });
       if (data.ok) {
         pendingAttendance = [];
         localStorage.setItem("ms_att_pending", "[]");
@@ -1525,17 +1585,12 @@
   }
 
   async function syncQueuedDsti() {
-    if (!pendingDsti.length) return;
-    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
+    if (!pendingDsti.length || !hasValidScriptUrl()) return;
 
     const left = [];
     for (const rec of pendingDsti) {
       try {
-        const res = await fetch(SCRIPT_URL, {
-          method: "POST",
-          body: JSON.stringify({ action: "dsti", dsti: rec })
-        });
-        const data = await res.json();
+        const data = await postToScript({ action: "dsti", dsti: rec });
         if (!data.ok) left.push(rec);
       } catch (e) {
         left.push(rec);
