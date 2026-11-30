@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Benjamin Borrowdale SHEQ Site Records</title>
+  <title>Multi-Site SHEQ Site Records</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
@@ -238,7 +238,7 @@
         <div class="grid-2 field-gap">
           <div>
             <label for="indSite">Site Name</label>
-            <input type="text" id="indSite" value="Benjamin Borrowdale Project" />
+            <input type="text" id="indSite" placeholder="e.g. Site A / Cluster Project" />
           </div>
           <div>
             <label for="indDate">Induction Date</label>
@@ -246,23 +246,23 @@
           </div>
           <div>
             <label for="indWorkerId">Worker ID</label>
-            <input type="text" id="indWorkerId" placeholder="e.g. WRK-012" />
+            <input type="text" id="indWorkerId" placeholder="e.g. WRK-001" />
           </div>
           <div>
             <label for="indFullName">Full Name</label>
-            <input type="text" id="indFullName" placeholder="e.g. Tendai Moyo" />
+            <input type="text" id="indFullName" placeholder="e.g. Worker Full Name" />
           </div>
           <div>
-            <label for="indSubcontractor">Subcontractor / Employer</label>
-            <input type="text" id="indSubcontractor" placeholder="e.g. Simbaredu Construction" />
+            <label for="indSubcontractor">Company / Subcontractor</label>
+            <input type="text" id="indSubcontractor" placeholder="e.g. Main Contractor / Subcontractor" />
           </div>
           <div>
             <label for="indTrade">Trade / Role</label>
-            <input type="text" id="indTrade" placeholder="e.g. Bricklayer" />
+            <input type="text" id="indTrade" placeholder="e.g. Artisan / General Worker" />
           </div>
           <div>
             <label for="indBy">Inducted By</label>
-            <input type="text" id="indBy" value="Sanders Mutsimba" />
+            <input type="text" id="indBy" placeholder="e.g. SHEQ Officer Name" />
           </div>
           <div>
             <label for="indPpeFit">PPE &amp; Medical Fit Cleared</label>
@@ -284,7 +284,7 @@
           </div>
           <div>
             <label for="indMedical">Medical Restriction</label>
-            <input type="text" id="indMedical" value="None" placeholder="None, or e.g. No working at heights" />
+            <input type="text" id="indMedical" placeholder="None, or specify work restriction" />
           </div>
         </div>
 
@@ -343,11 +343,11 @@
       <div class="grid-2 field-gap">
         <div>
           <label for="tbtSite">Site Name</label>
-          <input type="text" id="tbtSite" value="Benjamin Borrowdale Project" />
+          <input type="text" id="tbtSite" placeholder="e.g. Site Name / Work Zone" />
         </div>
         <div>
           <label for="tbtSupervisor">Supervisor / Presenter Name</label>
-          <input type="text" id="tbtSupervisor" placeholder="e.g. Farai Mpofu" />
+          <input type="text" id="tbtSupervisor" placeholder="e.g. Presenter / Supervisor Name" />
         </div>
       </div>
 
@@ -380,7 +380,7 @@
       <div id="tbtCameraBox" class="scanner-box hidden"></div>
 
       <div class="pin-row field-gap">
-        <input type="text" id="tbtManualInput" placeholder="Manual TBT entry: WRK-001|Name|Subcontractor|Trade" />
+        <input type="text" id="tbtManualInput" placeholder="Manual TBT entry: WRK-001|Name|Company|Trade" />
         <button type="button" class="btn btn-light" onclick="addManualTbt()">Add</button>
       </div>
 
@@ -390,7 +390,7 @@
             <tr>
               <th>ID</th>
               <th>Name</th>
-              <th>Subcontractor</th>
+              <th>Company / Subcontractor</th>
               <th>Time</th>
             </tr>
           </thead>
@@ -412,20 +412,20 @@
 
       <div class="grid-2 field-gap">
         <div>
-          <label for="dstiDept">Department</label>
-          <input type="text" id="dstiDept" placeholder="e.g. Civil / Structural" />
+          <label for="dstiDept">Department / Section</label>
+          <input type="text" id="dstiDept" placeholder="e.g. Civil / Structural / Operations" />
         </div>
         <div>
-          <label for="dstiArea">Area</label>
-          <input type="text" id="dstiArea" placeholder="e.g. Hillside Cluster Units 1-4" />
+          <label for="dstiArea">Area / Location</label>
+          <input type="text" id="dstiArea" placeholder="e.g. Section / Block / Work Area" />
         </div>
         <div>
           <label for="dstiSite">Site Name</label>
-          <input type="text" id="dstiSite" value="Benjamin Borrowdale Project" />
+          <input type="text" id="dstiSite" placeholder="e.g. Site Name" />
         </div>
         <div>
           <label for="dstiRef">Checklist Ref</label>
-          <input type="text" id="dstiRef" value="SIMBA-DSTI-15PT" />
+          <input type="text" id="dstiRef" placeholder="e.g. DSTI-15PT" />
         </div>
       </div>
 
@@ -441,7 +441,7 @@
         </div>
         <div>
           <label for="dstiHazards">Hazards Identified</label>
-          <textarea id="dstiHazards" placeholder="Terrain, heights, lifting, plant..."></textarea>
+          <textarea id="dstiHazards" placeholder="Site hazards, terrain, heights, lifting, plant..."></textarea>
         </div>
         <div>
           <label for="dstiControls">Control Measures</label>
@@ -456,7 +456,7 @@
       <div id="dstiCameraBox" class="scanner-box hidden"></div>
 
       <div class="pin-row field-gap">
-        <input type="text" id="dstiManualInput" placeholder="Manual crew entry: WRK-002|Name|Subcontractor|Trade" />
+        <input type="text" id="dstiManualInput" placeholder="Manual crew entry: WRK-002|Name|Company|Trade" />
         <button type="button" class="btn btn-light" onclick="addManualDsti()">Add Crew</button>
       </div>
 
@@ -466,7 +466,7 @@
             <tr>
               <th>ID</th>
               <th>Name</th>
-              <th>Subcontractor</th>
+              <th>Company / Subcontractor</th>
               <th>Time</th>
             </tr>
           </thead>
@@ -480,7 +480,7 @@
         <div>
           <label for="dstiForemanSign">Foreman / Supervisor Signoff (QR or Name)</label>
           <div class="pin-row">
-            <input type="text" id="dstiForemanSign" placeholder="Scan or enter Foreman signoff" />
+            <input type="text" id="dstiForemanSign" placeholder="Scan or enter supervisor signoff" />
             <button type="button" class="btn btn-light" onclick="startCamera('foreman')">Scan QR</button>
           </div>
         </div>
@@ -511,14 +511,14 @@
   const DSTI_15_POINTS = [
     "1. Induction & PPE compliance verified for all crew members",
     "2. Work zone demarcated, barricaded & warning signs posted",
-    "3. Slope stability, trench walls & excavations inspected",
+    "3. Slope stability, excavations & ground conditions inspected",
     "4. Scaffolding, ladders & working platforms safe & tagged",
     "5. Fall arrest / height protection inspected & anchored",
     "6. Hand & power tools inspected with guards intact",
     "7. Lifting equipment, slings & rigging certified & checked",
     "8. Mobile plant / vehicle routes & spotters assigned",
     "9. Hazardous substances / fuel stored safely & SDS available",
-    "10. Housekeeping clear of trip/slip & rebar hazards",
+    "10. Housekeeping clear of trip/slip & sharp hazards",
     "11. Firefighting & first-aid equipment accessible",
     "12. Underground / overhead services checked prior to work",
     "13. Permit-to-work conditions verified where required",
@@ -527,12 +527,12 @@
   ];
 
   let tbtList = [];
-  let inductionHistory = JSON.parse(localStorage.getItem("bb_ind_history") || "[]");
-  let pendingInductions = JSON.parse(localStorage.getItem("bb_ind_pending") || "[]");
-  let tbtAttendance = JSON.parse(localStorage.getItem("bb_tbt_att") || "[]");
-  let pendingAttendance = JSON.parse(localStorage.getItem("bb_att_pending") || "[]");
-  let dstiAttendance = JSON.parse(localStorage.getItem("bb_dsti_att") || "[]");
-  let pendingDsti = JSON.parse(localStorage.getItem("bb_dsti_pending") || "[]");
+  let inductionHistory = JSON.parse(localStorage.getItem("ms_ind_history") || "[]");
+  let pendingInductions = JSON.parse(localStorage.getItem("ms_ind_pending") || "[]");
+  let tbtAttendance = JSON.parse(localStorage.getItem("ms_tbt_att") || "[]");
+  let pendingAttendance = JSON.parse(localStorage.getItem("ms_att_pending") || "[]");
+  let dstiAttendance = JSON.parse(localStorage.getItem("ms_dsti_att") || "[]");
+  let pendingDsti = JSON.parse(localStorage.getItem("ms_dsti_pending") || "[]");
 
   let html5QrCode = null;
   let activeScanTarget = null;
@@ -577,7 +577,7 @@
 
   // ==================== WEEKLY TBTS ====================
   async function loadWeeklyTbts() {
-    const cached = JSON.parse(localStorage.getItem("bb_cached_tbts") || "[]");
+    const cached = JSON.parse(localStorage.getItem("ms_cached_tbts") || "[]");
     if (cached.length) populateTbts(cached);
 
     if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
@@ -588,7 +588,7 @@
       clearTimeout(timer);
       const data = await res.json();
       if (Array.isArray(data.scripts) && data.scripts.length) {
-        localStorage.setItem("bb_cached_tbts", JSON.stringify(data.scripts));
+        localStorage.setItem("ms_cached_tbts", JSON.stringify(data.scripts));
         populateTbts(data.scripts);
       }
     } catch (e) {
@@ -675,7 +675,7 @@
     const trade = document.getElementById("indTrade").value.trim();
 
     if (!workerId || !fullName || !subcontractor || !trade) {
-      alert("Enter Worker ID, Full Name, Subcontractor, and Trade.");
+      alert("Enter Worker ID, Full Name, Company/Subcontractor, and Trade.");
       return;
     }
 
@@ -699,8 +699,8 @@
 
     inductionHistory.unshift(rec);
     pendingInductions.push(rec);
-    localStorage.setItem("bb_ind_history", JSON.stringify(inductionHistory));
-    localStorage.setItem("bb_ind_pending", JSON.stringify(pendingInductions));
+    localStorage.setItem("ms_ind_history", JSON.stringify(inductionHistory));
+    localStorage.setItem("ms_ind_pending", JSON.stringify(pendingInductions));
 
     renderInductionTable();
     refreshCounters();
@@ -757,7 +757,7 @@
       }
     }
     pendingInductions = left;
-    localStorage.setItem("bb_ind_pending", JSON.stringify(pendingInductions));
+    localStorage.setItem("ms_ind_pending", JSON.stringify(pendingInductions));
     refreshCounters();
     alert(left.length === 0 ? "Inductions synced to Google Sheet." : `${left.length} induction(s) still queued offline.`);
   }
@@ -842,10 +842,10 @@
     list.push(person);
 
     if (mode === "tbt") {
-      localStorage.setItem("bb_tbt_att", JSON.stringify(tbtAttendance));
+      localStorage.setItem("ms_tbt_att", JSON.stringify(tbtAttendance));
       renderTbtTable();
     } else {
-      localStorage.setItem("bb_dsti_att", JSON.stringify(dstiAttendance));
+      localStorage.setItem("ms_dsti_att", JSON.stringify(dstiAttendance));
       renderDstiTable();
     }
     refreshCounters();
@@ -886,7 +886,7 @@
 
   function newTbtSession() {
     tbtAttendance = [];
-    localStorage.setItem("bb_tbt_att", "[]");
+    localStorage.setItem("ms_tbt_att", "[]");
     document.getElementById("tbtFeedbackArea").value = "";
     renderTbtTable();
     refreshCounters();
@@ -928,9 +928,9 @@
       const data = await res.json();
       if (data.ok) {
         pendingAttendance = [];
-        localStorage.setItem("bb_att_pending", "[]");
+        localStorage.setItem("ms_att_pending", "[]");
         tbtAttendance = [];
-        localStorage.setItem("bb_tbt_att", "[]");
+        localStorage.setItem("ms_tbt_att", "[]");
         renderTbtTable();
         refreshCounters();
         alert(`Synced ${batch.length} TBT record(s).`);
@@ -939,9 +939,9 @@
       }
     } catch (e) {
       pendingAttendance = batch;
-      localStorage.setItem("bb_att_pending", JSON.stringify(pendingAttendance));
+      localStorage.setItem("ms_att_pending", JSON.stringify(pendingAttendance));
       tbtAttendance = [];
-      localStorage.setItem("bb_tbt_att", "[]");
+      localStorage.setItem("ms_tbt_att", "[]");
       renderTbtTable();
       refreshCounters();
       alert("Saved TBT attendance offline for later sync.");
@@ -1043,13 +1043,13 @@
     }));
 
     pendingAttendance.push(...crewRows);
-    localStorage.setItem("bb_att_pending", JSON.stringify(pendingAttendance));
+    localStorage.setItem("ms_att_pending", JSON.stringify(pendingAttendance));
 
     pendingDsti.push(record);
-    localStorage.setItem("bb_dsti_pending", JSON.stringify(pendingDsti));
+    localStorage.setItem("ms_dsti_pending", JSON.stringify(pendingDsti));
 
     dstiAttendance = [];
-    localStorage.setItem("bb_dsti_att", "[]");
+    localStorage.setItem("ms_dsti_att", "[]");
     renderDstiTable();
     refreshCounters();
 
@@ -1076,7 +1076,7 @@
       }
     }
     pendingDsti = left;
-    localStorage.setItem("bb_dsti_pending", JSON.stringify(pendingDsti));
+    localStorage.setItem("ms_dsti_pending", JSON.stringify(pendingDsti));
     refreshCounters();
     alert(left.length === 0 ? "DSTI synced to Google Sheet." : "DSTI saved offline for later sync.");
   }
