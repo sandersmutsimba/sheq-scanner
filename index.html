@@ -348,7 +348,7 @@
             </tr>
           </thead>
           <tbody id="inductionTableBody">
-            <tr><td colspan="6" style="color:var(--muted);">No inductions recorded in this session yet.</td></tr>
+            <tr><td colspan="6" style="color:var(--muted);">No inductions recorded yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -761,7 +761,7 @@
     }
   }
 
-  // ==================== WEEKLY TBTS & NEXT ID FETCH ====================
+  // ==================== WEEKLY TBTS, INDUCTIONS & NEXT ID FETCH ====================
   async function loadBackendData() {
     const cached = JSON.parse(localStorage.getItem("ms_cached_tbts") || "[]");
     if (cached.length) populateTbts(cached);
@@ -774,14 +774,29 @@
 
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
-      const res = await fetch(SCRIPT_URL, { signal: controller.signal });
+      const timer = setTimeout(() => controller.abort(), 9000);
+      const res = await fetch(`${SCRIPT_URL}?t=${Date.now()}`, {
+        signal: controller.signal,
+        cache: "no-store"
+      });
       clearTimeout(timer);
       const data = await res.json();
 
       if (Array.isArray(data.scripts) && data.scripts.length) {
         localStorage.setItem("ms_cached_tbts", JSON.stringify(data.scripts));
         populateTbts(data.scripts);
+      }
+
+      if (Array.isArray(data.inductions)) {
+        const pendingIds = new Set(pendingInductions.map(p => String(p.inductionId || p.workerId).toUpperCase()));
+        const merged = [
+          ...pendingInductions,
+          ...data.inductions.filter(r => !pendingIds.has(String(r.inductionId || r.workerId).toUpperCase()))
+        ];
+        inductionHistory = merged;
+        localStorage.setItem("ms_ind_history", JSON.stringify(inductionHistory));
+        renderInductionTable();
+        refreshCounters();
       }
 
       const srvNextNum = parseIndNumber(data.nextInductionId);
@@ -901,6 +916,7 @@
       status: "Active",
       qrPayload,
       signatureDataUrl: sigHasStrokes ? sigCanvas.toDataURL("image/png") : "",
+      signatureCaptured: sigHasStrokes,
       notes: document.getElementById("indNotes").value.trim()
     };
 
@@ -938,7 +954,7 @@
   function renderInductionTable() {
     const tbody = document.getElementById("inductionTableBody");
     if (!inductionHistory.length) {
-      tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No inductions recorded in this session yet.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No inductions recorded yet.</td></tr>';
       return;
     }
     tbody.innerHTML = inductionHistory.map(r => `
@@ -948,7 +964,7 @@
         <td>${escapeHtml(r.idPassportNo || "")}</td>
         <td>${escapeHtml(r.specialDiet)}</td>
         <td>${escapeHtml(r.medicalRestrictions)}</td>
-        <td>${r.signatureDataUrl ? "Yes" : "No"}</td>
+        <td>${(r.signatureDataUrl || r.signatureCaptured) ? "Yes" : "No"}</td>
       </tr>
     `).join("");
   }
@@ -995,6 +1011,7 @@
 
     if (left.length === 0) {
       setInductionStatus(`Synced ${syncedNow} induction(s) to Google Sheets (Induction_Register & Worker_Roster).`, false);
+      await loadBackendData();
     } else {
       setInductionStatus(`Synced ${syncedNow}, ${left.length} still queued. Check Apps Script deployment access ("Anyone").`, true);
     }
