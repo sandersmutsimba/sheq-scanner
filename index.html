@@ -254,7 +254,7 @@
         <div class="grid-2 field-gap">
           <div>
             <label for="indSite">Site Name</label>
-            <input type="text" id="indSite" placeholder="e.g. Site Name / Work Zone" />
+            <input type="text" id="indSite" placeholder="e.g. Benjamin Borrowdale Project" />
           </div>
           <div>
             <label for="indDate">Induction Date</label>
@@ -266,19 +266,19 @@
           </div>
           <div>
             <label for="indFullName">Full Name (First Name &amp; Surname)</label>
-            <input type="text" id="indFullName" placeholder="e.g. First Name Surname" />
+            <input type="text" id="indFullName" placeholder="e.g. Clemence Munetsi" />
           </div>
           <div>
             <label for="indIdOrPassport">National ID / Passport No.</label>
-            <input type="text" id="indIdOrPassport" placeholder="e.g. 63-123456A78 or Passport No." />
+            <input type="text" id="indIdOrPassport" placeholder="e.g. 59-021989 K 15" />
           </div>
           <div>
             <label for="indSubcontractor">Company / Subcontractor</label>
-            <input type="text" id="indSubcontractor" placeholder="e.g. Main Contractor / Subcontractor" />
+            <input type="text" id="indSubcontractor" placeholder="e.g. Chikara Civil Construction" />
           </div>
           <div>
-            <label for="indTrade">Trade / Role</label>
-            <input type="text" id="indTrade" placeholder="e.g. Artisan / General Worker" />
+            <label for="indTrade">Trade / Role (Job Description)</label>
+            <input type="text" id="indTrade" placeholder="e.g. SHEQ Manager" />
           </div>
           <div>
             <label for="indBy">Inducted By</label>
@@ -309,6 +309,21 @@
           <div>
             <label for="indPhotoInput">Worker Photo (Take Picture / File)</label>
             <input type="file" id="indPhotoInput" accept="image/*" capture="environment" onchange="handleIndPhotoChange(event)" />
+          </div>
+        </div>
+
+        <div class="grid-3 field-gap">
+          <div>
+            <label for="logoSmartInput">Smart Building Solutions Logo (Optional)</label>
+            <input type="file" id="logoSmartInput" accept="image/*" onchange="handleLogoUpload('smart', event)" />
+          </div>
+          <div>
+            <label for="logoSimbareduInput">Simbaredu Construction Logo (Optional)</label>
+            <input type="file" id="logoSimbareduInput" accept="image/*" onchange="handleLogoUpload('simbaredu', event)" />
+          </div>
+          <div>
+            <label for="logoChikaraInput">Chikara Civil Construction Logo (Optional)</label>
+            <input type="file" id="logoChikaraInput" accept="image/*" onchange="handleLogoUpload('chikara', event)" />
           </div>
         </div>
 
@@ -633,6 +648,25 @@
   let audioCtx = null;
   let capturedIndPhotoDataUrl = "";
 
+  const customLogos = {
+    smart: safeGet("ms_logo_smart", ""),
+    simbaredu: safeGet("ms_logo_simbaredu", ""),
+    chikara: safeGet("ms_logo_chikara", "")
+  };
+
+  function handleLogoUpload(key, event) {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = String(e.target.result || "");
+      customLogos[key] = dataUrl;
+      safeSet(`ms_logo_${key}`, dataUrl);
+      setInductionStatus(`Saved ${key.toUpperCase()} logo (${file.name}).`, false);
+    };
+    reader.readAsDataURL(file);
+  }
+
   function setInductionStatus(message, isWarn = false) {
     const el = document.getElementById("indSyncStatus");
     if (!el) return;
@@ -711,8 +745,47 @@
     ctx.drawImage(img, dx, dy, sw, sh);
   }
 
+  function drawSmartFallback(ctx, x, y, w, h) {
+    ctx.save();
+    ctx.fillStyle = "#dc2626";
+    ctx.font = "900 32px Arial, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SMART", x, y + h / 2 - 4);
+    ctx.fillStyle = "#334155";
+    ctx.font = "700 12px Arial, sans-serif";
+    ctx.fillText("BUILDING SOLUTIONS", x, y + h / 2 + 18);
+    ctx.restore();
+  }
+
+  function drawSimbareduFallback(ctx, x, y, w, h) {
+    ctx.save();
+    ctx.fillStyle = "#dc2626";
+    ctx.font = "900 22px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SIMBAREDU", x + w / 2, y + h / 2 - 5);
+    ctx.fillStyle = "#475569";
+    ctx.font = "700 11px Arial, sans-serif";
+    ctx.fillText("CONSTRUCTION", x + w / 2, y + h / 2 + 14);
+    ctx.restore();
+  }
+
+  function drawChikaraFallback(ctx, x, y, w, h) {
+    ctx.save();
+    ctx.fillStyle = "#dc2626";
+    ctx.font = "900 22px Arial, sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillText("CHIKARA", x + w, y + h / 2 - 5);
+    ctx.fillStyle = "#475569";
+    ctx.font = "700 11px Arial, sans-serif";
+    ctx.fillText("CIVIL CONSTRUCTION", x + w, y + h / 2 + 14);
+    ctx.restore();
+  }
+
   async function renderPrintableIdCard(rec) {
-    // 15.9 cm x 4.2 cm at 300 DPI -> 1878 x 496 px
+    // 15.9 cm x 4.2 cm at 300 DPI -> 1878 x 496 px, split cleanly at 8.0 cm (945 px) for back-to-back fold
     const canvas = document.getElementById("idCardCanvas");
     if (!canvas) return;
     const W = 1878;
@@ -724,88 +797,104 @@
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, W, H);
 
-    const outerPad = 8;
-    const gapMid = 18;
-    const leftW = 1145;
-    const leftX = outerPad;
-    const rightX = leftX + leftW + gapMid;
-    const rightW = W - rightX - outerPad;
-    const boxY = outerPad;
-    const boxH = H - outerPad * 2;
+    const foldX = Math.round((8.0 / 15.9) * W); // 8.0 cm fold line (945 px)
+    const boxY = 8;
+    const boxH = H - 16;
+
+    // Two equal/fold-aligned red boxes meeting cleanly at 8.0 cm
+    const leftX = 8;
+    const leftW = foldX - 12;
+    const rightX = foldX + 4;
+    const rightW = W - rightX - 8;
 
     ctx.strokeStyle = "#ff2a00";
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 6;
     ctx.strokeRect(leftX, boxY, leftW, boxH);
     ctx.strokeRect(rightX, boxY, rightW, boxH);
 
-    const headerTop = boxY + 14;
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "bold 46px Arial, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText("SMART", leftX + 115, headerTop + 28);
-    ctx.font = "600 18px Arial, sans-serif";
-    ctx.fillText("BUILDING SOLUTIONS", leftX + 117, headerTop + 62);
-
-    ctx.fillStyle = "#dc2626";
+    // Subtle dashed fold guide at 8.0 cm
+    ctx.save();
+    ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(leftX + 64, headerTop + 44, 34, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(leftX + 54, headerTop + 25, 20, 38);
+    ctx.moveTo(foldX, 0);
+    ctx.lineTo(foldX, H);
+    ctx.stroke();
+    ctx.restore();
 
-    const companyText = String(rec.subcontractor || "").trim() || "CHIKARA CIVIL CONSTRUCTION";
-    ctx.fillStyle = "#dc2626";
-    ctx.font = "bold 28px Arial, sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText(companyText.toUpperCase(), leftX + leftW - 22, headerTop + 34);
-    ctx.fillStyle = "#475569";
-    ctx.font = "600 14px Arial, sans-serif";
-    ctx.fillText("CIVIL CONSTRUCTION", leftX + leftW - 22, headerTop + 58);
+    // Header logos spaced neatly across top of Left Box (0 to 8.0 cm)
+    const headerY = boxY + 10;
+    const headerH = 74;
+    const logoPad = 14;
+    const headerInnerW = leftW - logoPad * 2;
+    const slotGap = 10;
+    const slotW = Math.floor((headerInnerW - slotGap * 2) / 3);
 
-    const tableX = leftX + 18;
-    const tableY = boxY + 112;
-    const labelColW = 240;
-    const valColW = 470;
-    const tableW = labelColW + valColW;
-    const rowH = 58;
+    const [smartImg, simbaImg, chikaraImg] = await Promise.all([
+      loadImageSafe(customLogos.smart),
+      loadImageSafe(customLogos.simbaredu),
+      loadImageSafe(customLogos.chikara)
+    ]);
 
-    const shortIndNo = String(rec.inductionId || rec.workerId || "")
-      .replace(/^Ind\s*No\.?\s*/i, "Ind ")
-      .trim();
+    const slot1X = leftX + logoPad;
+    const slot2X = slot1X + slotW + slotGap;
+    const slot3X = slot2X + slotW + slotGap;
+
+    if (smartImg) drawContainImage(ctx, smartImg, slot1X, headerY, slotW, headerH);
+    else drawSmartFallback(ctx, slot1X, headerY, slotW, headerH);
+
+    if (simbaImg) drawContainImage(ctx, simbaImg, slot2X, headerY, slotW, headerH);
+    else drawSimbareduFallback(ctx, slot2X, headerY, slotW, headerH);
+
+    if (chikaraImg) drawContainImage(ctx, chikaraImg, slot3X, headerY, slotW, headerH);
+    else drawChikaraFallback(ctx, slot3X, headerY, slotW, headerH);
+
+    // Left 6-row table: Row 1 is "Site Name" (replacing Induction No)
+    const tableX = leftX + 12;
+    const tableY = boxY + 92;
+    const photoW = 195;
+    const photoGap = 10;
+    const tableW = (leftX + leftW - 12) - tableX - photoW - photoGap;
+    const labelColW = Math.round(tableW * 0.40);
+    const valColW = tableW - labelColW;
+    const rowH = Math.floor((boxY + boxH - 12 - tableY) / 6);
+
+    const siteNameVal = String(rec.site || "").trim() || String(rec.subcontractor || "").trim() || "Site";
+    const companyVal = String(rec.subcontractor || "").trim() || "";
 
     const rows = [
-      ["Induction No", shortIndNo],
+      ["Site Name", siteNameVal],
       ["ID Number", rec.idPassportNo || ""],
       ["Issue Date", formatDisplayIssueDate(rec.inductionDate)],
       ["Name", rec.fullName || ""],
-      ["Company", companyText],
+      ["Company", companyVal],
       ["Job Description", rec.trade || ""]
     ];
 
     rows.forEach(([label, val], idx) => {
       const ry = tableY + idx * rowH;
       ctx.strokeStyle = "#111827";
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.2;
       ctx.strokeRect(tableX, ry, labelColW, rowH);
       ctx.strokeRect(tableX + labelColW, ry, valColW, rowH);
 
       ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 24px Arial, sans-serif";
+      ctx.font = "bold 19px Arial, sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(label, tableX + 24, ry + rowH / 2 + 1);
+      ctx.fillText(label, tableX + 12, ry + rowH / 2 + 1, labelColW - 18);
 
       ctx.fillStyle = "#1e293b";
-      ctx.font = idx === 4 ? "600 20px Arial, sans-serif" : "500 23px Arial, sans-serif";
+      ctx.font = "500 18px Arial, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(String(val), tableX + labelColW + valColW / 2, ry + rowH / 2 + 1, valColW - 20);
+      ctx.fillText(String(val), tableX + labelColW + valColW / 2, ry + rowH / 2 + 1, valColW - 14);
     });
 
-    const photoX = tableX + tableW + 14;
-    const photoY = tableY + 26;
-    const photoW = (leftX + leftW - 18) - photoX;
-    const photoH = boxY + boxH - 18 - photoY;
+    // Worker photo beside the table on the left half
+    const photoX = tableX + tableW + photoGap;
+    const photoY = tableY + 18;
+    const photoH = rowH * 6 - 24;
 
     ctx.fillStyle = "#f1f5f9";
     ctx.fillRect(photoX, photoY, photoW, photoH);
@@ -814,44 +903,59 @@
       drawCoverImage(ctx, photoImg, photoX, photoY, photoW, photoH);
     } else {
       ctx.fillStyle = "#64748b";
-      ctx.font = "600 22px Arial, sans-serif";
+      ctx.font = "600 18px Arial, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("NO PHOTO", photoX + photoW / 2, photoY + photoH / 2);
     }
 
-    const indBoxX = rightX + 86;
-    const indBoxY = boxY + 58;
-    const indBoxW = 245;
-    const indBoxH = 68;
+    // Right panel (8.0 cm to 15.9 cm): "Induction ✓", then "Induction No" ABOVE QR code
+    const indBoxW = 215;
+    const indBoxH = 54;
+    const chkSize = 54;
+    const chkGap = 18;
+    const topGroupW = indBoxW + chkGap + chkSize;
+    const indBoxX = rightX + Math.round((rightW - topGroupW) / 2);
+    const indBoxY = boxY + 24;
+
     ctx.strokeStyle = "#111827";
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.8;
     ctx.strokeRect(indBoxX, indBoxY, indBoxW, indBoxH);
 
     ctx.fillStyle = "#0f172a";
-    ctx.font = "500 36px Arial, sans-serif";
+    ctx.font = "600 28px Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("Induction", indBoxX + indBoxW / 2, indBoxY + indBoxH / 2 + 2);
+    ctx.fillText("Induction", indBoxX + indBoxW / 2, indBoxY + indBoxH / 2 + 1);
 
-    const chkBoxX = indBoxX + indBoxW + 34;
+    const chkBoxX = indBoxX + indBoxW + chkGap;
     const chkBoxY = indBoxY;
-    const chkBoxSize = 68;
-    ctx.strokeRect(chkBoxX, chkBoxY, chkBoxSize, chkBoxSize);
+    ctx.strokeRect(chkBoxX, chkBoxY, chkSize, chkSize);
 
     ctx.strokeStyle = "#16a34a";
-    ctx.lineWidth = 8;
+    ctx.lineWidth = 7;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.moveTo(chkBoxX + 12, chkBoxY + 38);
-    ctx.lineTo(chkBoxX + 30, chkBoxY + 56);
-    ctx.lineTo(chkBoxX + 82, chkBoxY - 10);
+    ctx.moveTo(chkBoxX + 10, chkBoxY + 30);
+    ctx.lineTo(chkBoxX + 24, chkBoxY + 44);
+    ctx.lineTo(chkBoxX + 66, chkBoxY - 8);
     ctx.stroke();
 
-    const qrSize = 230;
+    // Induction No. placed clearly ABOVE the QR code
+    const shortIndNo = String(rec.inductionId || rec.workerId || "")
+      .replace(/^Ind\s*No\.?\s*/i, "Ind ")
+      .trim();
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 28px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(shortIndNo || "Ind 001", rightX + rightW / 2, boxY + 116);
+
+    // QR code below Induction No.
+    const qrSize = 215;
     const qrX = rightX + Math.round((rightW - qrSize) / 2);
-    const qrY = boxY + 185;
+    const qrY = boxY + 145;
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(rec.qrPayload || "")}`;
     const qrImg = await loadImageSafe(qrUrl);
     if (qrImg) {
@@ -880,7 +984,7 @@
         if (blob) {
           await navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
           if (statusEl) {
-            statusEl.textContent = "ID card copied as picture (15.9 cm × 4.2 cm). Paste directly into Word.";
+            statusEl.textContent = "ID card copied as picture (15.9 cm × 4.2 cm, 8.0 cm fold). Paste directly into Word.";
           }
           return;
         }
