@@ -144,6 +144,7 @@
     .btn-light { background: #ffffff; color: var(--text); border-color: var(--border); }
     .btn-light:hover { background: #f1f5f9; }
     .btn-danger { background: var(--red); border-color: var(--red); color: #ffffff; }
+    .btn-sm { padding: 4px 8px; font-size: 0.78rem; }
 
     .pin-row { display: flex; gap: 8px; align-items: center; }
     .pin-row input { flex: 1; }
@@ -409,10 +410,11 @@
               <th>Name</th>
               <th>Company / Subcontractor</th>
               <th>Time</th>
+              <th>Remove</th>
             </tr>
           </thead>
           <tbody id="tbtTableBody">
-            <tr><td colspan="4" style="color:var(--muted);">No scanned attendance yet.</td></tr>
+            <tr><td colspan="5" style="color:var(--muted);">No scanned attendance yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -501,10 +503,11 @@
               <th>Name</th>
               <th>Company / Subcontractor</th>
               <th>Time</th>
+              <th>Remove</th>
             </tr>
           </thead>
           <tbody id="dstiTableBody">
-            <tr><td colspan="4" style="color:var(--muted);">No DSTI crew scanned yet.</td></tr>
+            <tr><td colspan="5" style="color:var(--muted);">No DSTI crew scanned yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -531,6 +534,7 @@
         <button type="button" class="btn" onclick="submitDstiRecord()">Save &amp; Sync DSTI</button>
         <button type="button" class="btn btn-light" onclick="exportDstiSamplePdf()">Export DSTI Report PDF</button>
         <button type="button" class="btn btn-light" onclick="syncQueuedDsti()">Sync Queued DSTIs (<span id="dstiQueueBadge">0</span>)</button>
+        <button type="button" class="btn btn-light" onclick="newDstiSession()">New DSTI</button>
       </div>
     </div>
   </section>
@@ -624,6 +628,8 @@
   let audioCtx = null;
   let activeQrPayloadText = "";
   let isSyncingInductions = false;
+  let isSyncingTbt = false;
+  let isSyncingDsti = false;
   let liveSyncTimer = null;
 
   function normalizeCodeKey(str) {
@@ -841,6 +847,8 @@
     updateNetBadge();
     loadBackendData(true);
     if (pendingInductions.length) syncInductions(true);
+    if (pendingAttendance.length) syncTbtAttendance(true);
+    if (pendingDsti.length) syncQueuedDsti(true);
   });
   window.addEventListener("offline", updateNetBadge);
 
@@ -924,8 +932,6 @@
     inductionHistory = [...unsyncedLocal, ...serverNormalized];
     safeSet("ms_ind_history", JSON.stringify(inductionHistory));
 
-    // Active IDs on Google Sheets + still-pending local inductions: any sheet induction deleted
-    // from Google Sheets is released so it can be scanned afresh as a new record.
     const activeIds = new Set([
       ...serverNormalized.map(r => normalizeCodeKey(r.inductionId || r.workerId)),
       ...pendingIds
@@ -1440,19 +1446,42 @@
     showScanToast(mode, `Added #${list.length}: ${person.fullName} (${person.workerId})`, false);
   }
 
+  function removeScannedRow(mode, index) {
+    if (mode === "tbt") {
+      const removed = tbtAttendance[index];
+      if (!removed) return;
+      tbtAttendance.splice(index, 1);
+      safeSet("ms_tbt_att", JSON.stringify(tbtAttendance));
+      allowRescanCode(removed.workerId);
+      renderTbtTable();
+      refreshCounters();
+      showScanToast("tbt", `Removed ${removed.fullName} (${removed.workerId}) from current TBT session.`, false);
+    } else {
+      const removed = dstiAttendance[index];
+      if (!removed) return;
+      dstiAttendance.splice(index, 1);
+      safeSet("ms_dsti_att", JSON.stringify(dstiAttendance));
+      allowRescanCode(removed.workerId);
+      renderDstiTable();
+      refreshCounters();
+      showScanToast("dsti", `Removed ${removed.fullName} (${removed.workerId}) from current DSTI crew.`, false);
+    }
+  }
+
   function renderTbtTable() {
     ensureDailyTbtRegister();
     const tbody = document.getElementById("tbtTableBody");
     if (!tbtAttendance.length) {
-      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No scanned attendance yet.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No scanned attendance yet.</td></tr>';
       return;
     }
-    tbody.innerHTML = tbtAttendance.map(w => `
+    tbody.innerHTML = tbtAttendance.map((w, idx) => `
       <tr>
         <td>${escapeHtml(w.workerId)}</td>
         <td>${escapeHtml(w.fullName)}</td>
         <td>${escapeHtml(w.subcontractor)}</td>
         <td>${escapeHtml(w.time || "")}</td>
+        <td><button type="button" class="btn btn-light btn-sm" onclick="removeScannedRow('tbt', ${idx})" title="Remove row">✕</button></td>
       </tr>
     `).join("");
   }
@@ -1460,15 +1489,16 @@
   function renderDstiTable() {
     const tbody = document.getElementById("dstiTableBody");
     if (!dstiAttendance.length) {
-      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No DSTI crew scanned yet.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No DSTI crew scanned yet.</td></tr>';
       return;
     }
-    tbody.innerHTML = dstiAttendance.map(w => `
+    tbody.innerHTML = dstiAttendance.map((w, idx) => `
       <tr>
         <td>${escapeHtml(w.workerId)}</td>
         <td>${escapeHtml(w.fullName)}</td>
         <td>${escapeHtml(w.subcontractor)}</td>
         <td>${escapeHtml(w.time || "")}</td>
+        <td><button type="button" class="btn btn-light btn-sm" onclick="removeScannedRow('dsti', ${idx})" title="Remove row">✕</button></td>
       </tr>
     `).join("");
   }
@@ -1485,7 +1515,8 @@
     refreshCounters();
   }
 
-  async function syncTbtAttendance() {
+  async function syncTbtAttendance(silent = false) {
+    if (isSyncingTbt) return;
     ensureDailyTbtRegister();
     const idx = document.getElementById("tbtTopicSelect").value;
     const topicTitle = (idx !== "" && tbtList[idx]) ? (tbtList[idx].title || tbtList[idx].id) : "Daily Toolbox Talk";
@@ -1510,33 +1541,38 @@
 
     const batch = [...pendingAttendance, ...rows];
     if (!batch.length) {
-      showScanToast("tbt", "No TBT attendance records to sync.", true);
+      if (!silent) showScanToast("tbt", "No TBT attendance records to sync.", true);
       return;
     }
 
-    if (!hasValidScriptUrl()) {
+    if (!navigator.onLine || !hasValidScriptUrl()) {
       pendingAttendance = batch;
       safeSet("ms_att_pending", JSON.stringify(pendingAttendance));
       tbtAttendance = [];
       safeSet("ms_tbt_att", "[]");
       renderTbtTable();
       refreshCounters();
-      showScanToast("tbt", "Saved TBT attendance offline — set SCRIPT_URL to sync.", true);
+      if (!silent) {
+        showScanToast("tbt", `Queued ${batch.length} TBT record(s) offline — will sync automatically when online.`, true);
+      }
       return;
     }
 
+    isSyncingTbt = true;
     try {
       const data = await postToScript({ records: batch });
-      if (data.ok) {
+      if (data && data.ok) {
         pendingAttendance = [];
         safeSet("ms_att_pending", "[]");
         tbtAttendance = [];
         safeSet("ms_tbt_att", "[]");
         renderTbtTable();
         refreshCounters();
-        showScanToast("tbt", `Synced ${batch.length} TBT record(s).`, false);
+        if (!silent) {
+          showScanToast("tbt", `Synced ${data.count !== undefined ? data.count : batch.length} TBT record(s) to Google Sheets.`, false);
+        }
       } else {
-        throw new Error(data.error || "Sync failed");
+        throw new Error((data && data.error) || "Sync failed");
       }
     } catch (e) {
       pendingAttendance = batch;
@@ -1545,7 +1581,11 @@
       safeSet("ms_tbt_att", "[]");
       renderTbtTable();
       refreshCounters();
-      showScanToast("tbt", "Saved TBT attendance offline for later sync.", false);
+      if (!silent) {
+        showScanToast("tbt", `Queued ${batch.length} TBT record(s) for retry (${e.message || "connection issue"}).`, true);
+      }
+    } finally {
+      isSyncingTbt = false;
     }
   }
 
@@ -1818,6 +1858,32 @@
     doc.save(`DSTI_Report_${data.date || "register"}.pdf`);
   }
 
+  function newDstiSession() {
+    document.getElementById("dstiDept").value = "";
+    document.getElementById("dstiArea").value = "";
+    document.getElementById("dstiRef").value = "";
+    document.getElementById("dstiDate").value = getLocalDateStr();
+    document.getElementById("dstiTasks").value = "";
+    document.getElementById("dstiHazards").value = "";
+    document.getElementById("dstiControls").value = "";
+    document.getElementById("dstiForemanSign").value = "";
+    document.getElementById("dstiSheqSign").value = "";
+    DSTI_SAMPLE_ITEMS.forEach((_, idx) => {
+      const std = document.getElementById(`dsti_std_${idx}`);
+      const corr = document.getElementById(`dsti_corr_${idx}`);
+      const tm = document.getElementById(`dsti_time_${idx}`);
+      if (std) std.value = "YES";
+      if (corr) corr.value = "";
+      if (tm) tm.value = "";
+    });
+    dstiAttendance = [];
+    safeSet("ms_dsti_att", "[]");
+    renderDstiTable();
+    refreshCounters();
+    const toast = document.getElementById("dstiScanToast");
+    if (toast) toast.classList.add("hidden");
+  }
+
   async function submitDstiRecord() {
     const record = collectDstiFormData();
 
@@ -1846,24 +1912,56 @@
     renderDstiTable();
     refreshCounters();
 
-    await syncQueuedDsti();
+    if (navigator.onLine && hasValidScriptUrl()) {
+      await syncQueuedDsti(false);
+      if (pendingAttendance.length) await syncTbtAttendance(true);
+    } else {
+      showScanToast("dsti", "Saved DSTI offline — will sync automatically when online.", true);
+    }
   }
 
-  async function syncQueuedDsti() {
-    if (!pendingDsti.length || !hasValidScriptUrl()) return;
-
-    const left = [];
-    for (const rec of pendingDsti) {
-      try {
-        const data = await postToScript({ action: "dsti", dsti: rec });
-        if (!data.ok) left.push(rec);
-      } catch (e) {
-        left.push(rec);
-      }
+  async function syncQueuedDsti(silent = false) {
+    if (isSyncingDsti) return;
+    if (!pendingDsti.length) {
+      if (!silent) showScanToast("dsti", "No queued DSTIs to sync.", true);
+      return;
     }
-    pendingDsti = left;
-    safeSet("ms_dsti_pending", JSON.stringify(pendingDsti));
-    refreshCounters();
+    if (!navigator.onLine || !hasValidScriptUrl()) {
+      if (!silent) {
+        showScanToast("dsti", `${pendingDsti.length} DSTI(s) queued offline; will sync once online.`, true);
+      }
+      return;
+    }
+
+    isSyncingDsti = true;
+    const left = [];
+    let syncedCount = 0;
+    try {
+      for (const rec of [...pendingDsti]) {
+        try {
+          const data = await postToScript({ action: "dsti", dsti: rec });
+          if (data && data.ok) {
+            syncedCount++;
+          } else {
+            left.push(rec);
+          }
+        } catch (e) {
+          left.push(rec);
+        }
+      }
+      pendingDsti = left;
+      safeSet("ms_dsti_pending", JSON.stringify(pendingDsti));
+      refreshCounters();
+      if (!silent) {
+        if (left.length === 0) {
+          showScanToast("dsti", `Synced ${syncedCount} DSTI record(s) to Google Sheets.`, false);
+        } else {
+          showScanToast("dsti", `Synced ${syncedCount}, ${left.length} DSTI(s) still queued.`, true);
+        }
+      }
+    } finally {
+      isSyncingDsti = false;
+    }
   }
 
   function escapeHtml(str) {
