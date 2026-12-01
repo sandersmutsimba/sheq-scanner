@@ -1229,10 +1229,33 @@
     onSelectTbtTopic();
   }
 
+  function formatTbtAsPoints(rawScript) {
+    const text = String(rawScript || "").trim();
+    if (!text) return "";
+
+    const lines = text
+      .split(/\r?\n+/)
+      .map(line => line.trim())
+      .filter(Boolean);
+
+    const sourceParts = lines.length > 1
+      ? lines
+      : text.split(/(?<=[.!?])\s+|\s*;\s*/).map(s => s.trim()).filter(Boolean);
+
+    return sourceParts
+      .map(part => {
+        const cleaned = part.replace(/^(?:[•\-*–—]|\d+[.)])\s*/, "").trim();
+        return cleaned ? `• ${cleaned}` : "";
+      })
+      .filter(Boolean)
+      .join("\n\n");
+  }
+
   function onSelectTbtTopic() {
     const idx = document.getElementById("tbtTopicSelect").value;
     const area = document.getElementById("tbtScriptArea");
-    area.value = (idx !== "" && tbtList[idx]) ? (tbtList[idx].script || "") : "";
+    const raw = (idx !== "" && tbtList[idx]) ? (tbtList[idx].script || "") : "";
+    area.value = formatTbtAsPoints(raw);
   }
 
   function unlockInduction() {
