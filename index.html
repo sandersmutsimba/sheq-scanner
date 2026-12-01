@@ -514,6 +514,65 @@
           </tbody>
         </table>
       </div>
+
+      <!-- ==================== WEEKLY TBT PREVIEW & SHEETS REPORT EXPORT ==================== -->
+      <div class="archive-box">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+          <span style="font-weight:700; font-size:0.95rem; color:var(--green-dark);">
+            Weekly TBT Preview &amp; Sheets Report Export
+          </span>
+          <span class="count-pill" id="weekPreviewCountPill">0 Topics</span>
+        </div>
+
+        <div class="grid-3 field-gap">
+          <div>
+            <label for="tbtWeekFilterSelect">Preview Week</label>
+            <select id="tbtWeekFilterSelect" onchange="renderWeeklyTbtPreview()">
+              <option value="ALL">All Active Weeks</option>
+            </select>
+          </div>
+          <div>
+            <label for="tbtReportStartDate">Report From Date</label>
+            <input type="date" id="tbtReportStartDate" />
+          </div>
+          <div>
+            <label for="tbtReportEndDate">Report To Date</label>
+            <input type="date" id="tbtReportEndDate" />
+          </div>
+        </div>
+
+        <div class="grid-2 field-gap">
+          <div>
+            <label for="tbtReportCompany">Report Company / Subcontractor</label>
+            <select id="tbtReportCompany">
+              <option value="ALL">All Companies</option>
+            </select>
+          </div>
+          <div style="display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn" onclick="exportTbtReportFromSheets()">Export Sheets TBT Report (CSV)</button>
+            <button type="button" class="btn btn-light" onclick="exportTbtReportPdfFromSheets()">Export Sheets TBT Report (PDF)</button>
+          </div>
+        </div>
+
+        <div id="tbtReportStatus" style="font-size:0.8rem; color:var(--muted); margin-bottom:8px;"></div>
+
+        <div class="table-wrap" style="margin-top:0;">
+          <table>
+            <thead>
+              <tr>
+                <th>Week</th>
+                <th>Type</th>
+                <th>Topic</th>
+                <th>Briefing Points Preview</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="weeklyTbtPreviewBody">
+              <tr><td colspan="5" style="color:var(--muted);">No weekly TBT topics loaded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -615,16 +674,16 @@
 
       <div class="grid-2 field-gap">
         <div>
-          <label for="dstiForemanSign">Responsible Person: Foreman/Supervisor (Print Name / QR)</label>
+          <label for="dstiForemanSign">Responsible Person: Foreman/Supervisor (Name &amp; Surname / QR)</label>
           <div class="pin-row">
-            <input type="text" id="dstiForemanSign" placeholder="Print Name or scan QR" />
+            <input type="text" id="dstiForemanSign" placeholder="Name & Surname or scan QR" />
             <button type="button" class="btn btn-light" onclick="startCamera('foreman')">Scan QR</button>
           </div>
         </div>
         <div>
-          <label for="dstiSheqSign">SHE Officer /Rep (Print Name / QR)</label>
+          <label for="dstiSheqSign">SHE Officer /Rep (Name &amp; Surname / QR)</label>
           <div class="pin-row">
-            <input type="text" id="dstiSheqSign" placeholder="Print Name or scan QR" />
+            <input type="text" id="dstiSheqSign" placeholder="Name & Surname or scan QR" />
             <button type="button" class="btn btn-light" onclick="startCamera('sheq')">Scan QR</button>
           </div>
         </div>
@@ -853,6 +912,8 @@
     if (dlEl) {
       dlEl.innerHTML = sorted.map(c => `<option value="${escapeHtml(c)}"></option>`).join("");
     }
+
+    refreshTbtWeekAndCompanyFilters();
   }
 
   async function refreshCompanyList() {
@@ -867,6 +928,193 @@
         refreshCompanyOptions();
       }
     } catch (e) {}
+  }
+
+  function refreshTbtWeekAndCompanyFilters() {
+    const weekSel = document.getElementById("tbtWeekFilterSelect");
+    const compSel = document.getElementById("tbtReportCompany");
+    const startInp = document.getElementById("tbtReportStartDate");
+    const endInp = document.getElementById("tbtReportEndDate");
+    const todayStr = getLocalDateStr();
+
+    if (startInp && !startInp.value) startInp.value = todayStr;
+    if (endInp && !endInp.value) endInp.value = todayStr;
+
+    if (weekSel) {
+      const prevWeek = weekSel.value || "ALL";
+      const weeks = Array.from(new Set(
+        (tbtList || []).map(t => String(t.week || "").trim()).filter(Boolean)
+      )).sort((a, b) => a.localeCompare(b));
+
+      weekSel.innerHTML = '<option value="ALL">All Active Weeks</option>' +
+        weeks.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join("");
+      if (Array.from(weekSel.options).some(o => o.value === prevWeek)) {
+        weekSel.value = prevWeek;
+      }
+    }
+
+    if (compSel) {
+      const prevComp = compSel.value || "ALL";
+      const compSet = new Set(knownCompanies || []);
+      inductionHistory.forEach(r => {
+        if (r.subcontractor) compSet.add(String(r.subcontractor).trim());
+      });
+      const sortedComps = Array.from(compSet).filter(Boolean).sort((a, b) => a.localeCompare(b));
+      compSel.innerHTML = '<option value="ALL">All Companies</option>' +
+        sortedComps.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      if (Array.from(compSel.options).some(o => o.value === prevComp)) {
+        compSel.value = prevComp;
+      }
+    }
+  }
+
+  function renderWeeklyTbtPreview() {
+    refreshTbtWeekAndCompanyFilters();
+    const weekSel = document.getElementById("tbtWeekFilterSelect");
+    const tbody = document.getElementById("weeklyTbtPreviewBody");
+    const pill = document.getElementById("weekPreviewCountPill");
+    if (!tbody) return;
+
+    const selectedWeek = weekSel ? weekSel.value : "ALL";
+    const indexed = (tbtList || []).map((item, idx) => ({ item, idx }));
+    const filtered = selectedWeek === "ALL"
+      ? indexed
+      : indexed.filter(({ item }) => String(item.week || "").trim() === selectedWeek);
+
+    if (pill) pill.textContent = `${filtered.length} Topic${filtered.length === 1 ? "" : "s"}`;
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No TBT topics found for this week selection.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(({ item, idx }) => {
+      const formatted = formatTbtAsPoints(item.script || "");
+      const firstPoints = formatted.split("\n\n").slice(0, 2).join(" • ");
+      return `
+        <tr>
+          <td>${escapeHtml(item.week || "—")}</td>
+          <td>${escapeHtml(item.type || "TBT")}</td>
+          <td><strong>${escapeHtml(item.title || item.id)}</strong></td>
+          <td style="max-width:340px; white-space:normal; font-size:0.8rem; color:var(--muted);">${escapeHtml(firstPoints || "No script text")}</td>
+          <td><button type="button" class="btn btn-light btn-sm" onclick="selectTbtTopicFromPreview(${idx})">Use Topic</button></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function selectTbtTopicFromPreview(idx) {
+    const sel = document.getElementById("tbtTopicSelect");
+    if (!sel) return;
+    sel.value = String(idx);
+    onSelectTbtTopic();
+    sel.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  async function fetchTbtReportRows() {
+    const startDate = document.getElementById("tbtReportStartDate").value || getLocalDateStr();
+    const endDate = document.getElementById("tbtReportEndDate").value || startDate;
+    const company = document.getElementById("tbtReportCompany").value || "ALL";
+    const weekSel = document.getElementById("tbtWeekFilterSelect");
+    const week = weekSel ? (weekSel.value || "ALL") : "ALL";
+
+    if (!hasValidScriptUrl() || !navigator.onLine) {
+      throw new Error("Connect online with a configured Apps Script URL to pull historical TBT reports from Google Sheets.");
+    }
+
+    const url = `${SCRIPT_URL}?action=tbt_export&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}&company=${encodeURIComponent(company)}&week=${encodeURIComponent(week)}&t=${Date.now()}`;
+    const res = await fetch(url, { cache: "no-store" });
+    const data = await res.json();
+    if (!data || !data.ok) {
+      throw new Error((data && data.error) || "Failed to fetch TBT report from Google Sheets.");
+    }
+    return {
+      startDate,
+      endDate,
+      company,
+      week,
+      rows: Array.isArray(data.rows) ? data.rows : [],
+      summary: data.summary || {}
+    };
+  }
+
+  async function exportTbtReportFromSheets() {
+    const statusEl = document.getElementById("tbtReportStatus");
+    try {
+      if (statusEl) statusEl.textContent = "Pulling TBT report from Google Sheets...";
+      const report = await fetchTbtReportRows();
+      if (!report.rows.length) {
+        if (statusEl) statusEl.textContent = `No TBT attendance records found for ${report.startDate} to ${report.endDate} (${report.company}).`;
+        return;
+      }
+
+      const headers = ["Date", "Week", "Site", "Topic", "IndNo", "FullName", "Subcontractor", "Trade", "Classification", "Supervisor", "Feedback", "Timestamp"];
+      const csvLines = [headers.join(",")].concat(
+        report.rows.map(r => [
+          r.date, r.weekLabel, r.site, r.topicTitle, r.workerId, r.fullName,
+          r.subcontractor, r.trade, r.classification, r.supervisor, r.feedback, r.timestamp
+        ].map(v => `"${String(v || "").replace(/"/g, '""')}"`).join(","))
+      );
+
+      const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `TBT_Sheets_Report_${report.startDate}_to_${report.endDate}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      if (statusEl) {
+        statusEl.textContent = `Exported ${report.rows.length} TBT record(s) (${report.summary.uniqueAttendees || 0} unique attendees) from Google Sheets.`;
+      }
+    } catch (err) {
+      if (statusEl) statusEl.textContent = err.message || "Error exporting TBT report.";
+    }
+  }
+
+  async function exportTbtReportPdfFromSheets() {
+    const statusEl = document.getElementById("tbtReportStatus");
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      if (statusEl) statusEl.textContent = "PDF library still loading — try again in a moment.";
+      return;
+    }
+    try {
+      if (statusEl) statusEl.textContent = "Building PDF report from Google Sheets...";
+      const report = await fetchTbtReportRows();
+      if (!report.rows.length) {
+        if (statusEl) statusEl.textContent = `No TBT attendance records found for ${report.startDate} to ${report.endDate} (${report.company}).`;
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+      doc.setFontSize(13);
+      doc.text("Toolbox Talk Attendance Report (Google Sheets)", 14, 15);
+      doc.setFontSize(9);
+      doc.text(
+        `Period: ${report.startDate} to ${report.endDate} | Company: ${report.company} | Week: ${report.week} | Entries: ${report.rows.length} (Unique: ${report.summary.uniqueAttendees || 0})`,
+        14,
+        21
+      );
+
+      if (typeof doc.autoTable === "function") {
+        doc.autoTable({
+          startY: 25,
+          head: [["#", "Date", "Week", "Topic", "Ind No.", "Name", "Company", "Trade", "Supervisor"]],
+          body: report.rows.map((r, i) => [
+            i + 1, r.date, r.weekLabel || "", r.topicTitle, r.workerId,
+            r.fullName, r.subcontractor, r.trade, r.supervisor
+          ]),
+          styles: { fontSize: 7.5, cellPadding: 1.5 }
+        });
+      }
+      doc.save(`TBT_Sheets_Report_${report.startDate}_to_${report.endDate}.pdf`);
+      if (statusEl) {
+        statusEl.textContent = `Exported PDF with ${report.rows.length} TBT record(s) from Google Sheets.`;
+      }
+    } catch (err) {
+      if (statusEl) statusEl.textContent = err.message || "Error building PDF report.";
+    }
   }
 
   function compressPhotoFile(file, maxDim = 320, quality = 0.65) {
@@ -1148,6 +1396,7 @@
     ensureDailyTbtRegister();
     ensureDailyDstiPreview();
     renderTbtTable();
+    renderWeeklyTbtPreview();
     renderTodayDstiPreview();
     refreshCounters();
     resizeTbtScriptArea();
@@ -1166,11 +1415,14 @@
     document.getElementById("indDate").value = todayIso;
     document.getElementById("dstiDate").value = todayIso;
     document.getElementById("exportDstiDate").value = todayIso;
+    document.getElementById("tbtReportStartDate").value = todayIso;
+    document.getElementById("tbtReportEndDate").value = todayIso;
     buildDstiChecklist();
     setupSignaturePad();
     renderInductionTable();
     renderTbtTable();
     renderDstiTable();
+    renderWeeklyTbtPreview();
     renderTodayDstiPreview();
     refreshCompanyOptions();
     refreshCounters();
@@ -1195,6 +1447,7 @@
       ensureDailyTbtRegister();
       ensureDailyDstiPreview();
       renderTbtTable();
+      renderWeeklyTbtPreview();
       renderTodayDstiPreview();
       refreshCounters();
       resizeTbtScriptArea();
@@ -1271,23 +1524,29 @@
   function applyServerInductions(serverInductions, nextIdFromServer) {
     if (!Array.isArray(serverInductions)) return;
 
-    const existingPhotoMap = new Map();
+    const existingMediaMap = new Map();
     inductionHistory.forEach(r => {
       const key = normalizeCodeKey(r.inductionId || r.workerId);
-      const photo = r.photoDataUrl || r.photoUrl || "";
-      if (key && photo) existingPhotoMap.set(key, photo);
+      if (!key) return;
+      existingMediaMap.set(key, {
+        photo: r.photoDataUrl || r.photoUrl || "",
+        sig: r.signatureDataUrl || ""
+      });
     });
 
     const serverNormalized = serverInductions.map(r => {
       const idVal = formatIndNo(parseIndNumber(r.inductionId || r.workerId) || 1);
       const key = normalizeCodeKey(idVal);
       const payload = r.qrPayload || `${idVal}|${r.fullName || ""}|${r.idPassportNo || ""}|${r.subcontractor || ""}|${r.trade || ""}`;
-      const photoDataUrl = r.photoDataUrl || r.photoUrl || existingPhotoMap.get(key) || "";
+      const prevMedia = existingMediaMap.get(key) || {};
+      const photoDataUrl = r.photoDataUrl || r.photoUrl || prevMedia.photo || "";
+      const signatureDataUrl = r.signatureDataUrl || prevMedia.sig || "";
       return {
         ...r,
         inductionId: idVal,
         workerId: idVal,
         photoDataUrl,
+        signatureDataUrl,
         qrPayload: payload,
         qrImageUrl: r.qrImageUrl || buildQrImageUrl(payload)
       };
@@ -1417,6 +1676,7 @@
     });
     if (currentVal !== "") sel.value = currentVal;
     onSelectTbtTopic();
+    renderWeeklyTbtPreview();
   }
 
   function formatTbtAsPoints(rawScript) {
@@ -1566,6 +1826,7 @@
 
     const qrPayload = `${inductionId}|${fullName}|${idPassportNo}|${subcontractor}|${trade}`;
     const qrImageUrl = buildQrImageUrl(qrPayload);
+    const sigDataUrl = sigHasStrokes ? sigCanvas.toDataURL("image/png") : "";
 
     const rec = {
       inductionDate: document.getElementById("indDate").value || getLocalDateStr(),
@@ -1583,7 +1844,7 @@
       photoDataUrl: currentPhotoDataUrl,
       qrPayload,
       qrImageUrl,
-      signatureDataUrl: sigHasStrokes ? sigCanvas.toDataURL("image/png") : "",
+      signatureDataUrl: sigDataUrl,
       signatureCaptured: sigHasStrokes,
       notes: document.getElementById("indNotes").value.trim()
     };
@@ -1854,10 +2115,12 @@
 
             if (target === "foreman" || target === "sheq") {
               playScanBeep();
+              const parsed = parseQrText(cleanCode);
+              const signerLabel = parsed.fullName || cleanCode;
               if (target === "foreman") {
-                document.getElementById("dstiForemanSign").value = cleanCode;
+                document.getElementById("dstiForemanSign").value = signerLabel;
               } else {
-                document.getElementById("dstiSheqSign").value = cleanCode;
+                document.getElementById("dstiSheqSign").value = signerLabel;
               }
               stopCamera();
               return;
@@ -1903,9 +2166,32 @@
     document.getElementById("dstiManualInput").value = "";
   }
 
+  function findInductionSignature(workerId, fullName) {
+    const idNorm = normalizeCodeKey(workerId);
+    const nameNorm = String(fullName || "").trim().toLowerCase();
+
+    if (idNorm) {
+      const byId = inductionHistory.find(r =>
+        normalizeCodeKey(r.inductionId || r.workerId) === idNorm && Boolean(r.signatureDataUrl)
+      );
+      if (byId) return byId.signatureDataUrl;
+    }
+
+    if (nameNorm) {
+      const byName = inductionHistory.find(r =>
+        String(r.fullName || "").trim().toLowerCase() === nameNorm && Boolean(r.signatureDataUrl)
+      );
+      if (byName) return byName.signatureDataUrl;
+    }
+
+    return "";
+  }
+
   function addScannedPerson(mode, raw) {
     if (mode === "tbt") ensureDailyTbtRegister();
     const person = parseQrText(raw);
+    person.signatureDataUrl = findInductionSignature(person.workerId, person.fullName);
+
     const list = mode === "tbt" ? tbtAttendance : dstiAttendance;
     const isInCurrentList = list.some(item => normalizeCodeKey(item.workerId) === normalizeCodeKey(person.workerId));
     const alreadyScannedPreviously = hasAlreadyBeenScanned(person, raw);
@@ -2190,14 +2476,7 @@
   }
 
   function getDstiAttendeesForExport(targetDate, explicitCrew = null) {
-    if (Array.isArray(explicitCrew) && explicitCrew.length) {
-      return explicitCrew.map(w => ({
-        workerId: String(w.workerId || w.inductionId || "—").trim(),
-        fullName: String(w.fullName || "").trim()
-      }));
-    }
-
-    const deduped = [];
+    const sourceList = [];
     const seen = new Set();
 
     const addCandidate = (w) => {
@@ -2208,19 +2487,25 @@
       const key = normalizeCodeKey(workerId || fullName);
       if (seen.has(key)) return;
       seen.add(key);
-      deduped.push({
+      sourceList.push({
         workerId: workerId || "—",
-        fullName
+        fullName,
+        signatureDataUrl: w.signatureDataUrl || findInductionSignature(workerId, fullName)
       });
     };
 
+    if (Array.isArray(explicitCrew) && explicitCrew.length) {
+      explicitCrew.forEach(addCandidate);
+      return sourceList;
+    }
+
     dstiAttendance.forEach(addCandidate);
 
-    if (!deduped.length) {
+    if (!sourceList.length) {
       dstiLastCrew.forEach(addCandidate);
     }
 
-    if (!deduped.length) {
+    if (!sourceList.length) {
       const dateFilter = formatDisplayDate(targetDate);
       const queuedDstiCrew = pendingAttendance.filter(rec => {
         const isDsti = String(rec.sessionType || "").trim().toUpperCase() === "DSTI";
@@ -2231,7 +2516,7 @@
       queuedDstiCrew.forEach(addCandidate);
     }
 
-    return deduped;
+    return sourceList;
   }
 
   function splitFirstAndSurname(fullName) {
@@ -2242,6 +2527,20 @@
       firstName: parts.slice(0, -1).join(" "),
       surname: parts[parts.length - 1]
     };
+  }
+
+  function drawSignatureImageInCell(doc, sigDataUrl, x, y, w, h) {
+    if (!sigDataUrl || typeof sigDataUrl !== "string" || !sigDataUrl.startsWith("data:image/")) {
+      return;
+    }
+    try {
+      const padX = 1.2;
+      const padY = 0.8;
+      const maxW = Math.max(2, w - padX * 2);
+      const maxH = Math.max(2, h - padY * 2);
+      const format = sigDataUrl.includes("image/jpeg") || sigDataUrl.includes("image/jpg") ? "JPEG" : "PNG";
+      doc.addImage(sigDataUrl, format, x + padX, y + padY, maxW, maxH, undefined, "FAST");
+    } catch (e) {}
   }
 
   function renderDstiPdfDocument(data, attendees, fileName) {
@@ -2351,22 +2650,32 @@
     y += 3;
     doc.text("task instruction:", leftX, y);
 
-    y += 4.8;
-    doc.text("Responsible Person:", leftX, y);
-    doc.line(leftX + 31, y + 0.3, leftX + 76, y + 0.3);
-    doc.text("Signature:", leftX + 79, y);
-    doc.line(leftX + 93, y + 0.3, leftX + leftW, y + 0.3);
-    y += 3.4;
-    doc.text("Foreman/Supervisor", leftX, y);
-    doc.text(`Print Name: ${data.foremanName || ""}`, leftX + 31, y);
+    const foremanNameOnly = String(data.foremanName || "").trim();
+    const sheqNameOnly = String(data.sheqName || "").trim();
+    const foremanSig = findInductionSignature("", foremanNameOnly);
+    const sheqSig = findInductionSignature("", sheqNameOnly);
 
-    y += 5.4;
-    doc.text("SHE Officer /Rep", leftX, y);
-    doc.line(leftX + 26, y + 0.3, leftX + 76, y + 0.3);
-    doc.text("Signature:", leftX + 79, y);
-    doc.line(leftX + 93, y + 0.3, leftX + leftW, y + 0.3);
-    y += 3.4;
-    doc.text(`Print Name: ${data.sheqName || ""}`, leftX + 26, y);
+    y += 5.2;
+    doc.setFont("helvetica", "bold");
+    doc.text("Foreman/Supervisor:", leftX, y);
+    doc.setFont("helvetica", "normal");
+    doc.text(foremanNameOnly, leftX + 27, y);
+    doc.line(leftX + 26.5, y + 0.6, leftX + 86, y + 0.6);
+    doc.setFont("helvetica", "bold");
+    doc.text("Signature:", leftX + 88, y);
+    doc.line(leftX + 101.5, y + 0.6, leftX + leftW, y + 0.6);
+    drawSignatureImageInCell(doc, foremanSig, leftX + 102, y - 4.8, leftW - 102, 5.2);
+
+    y += 7.2;
+    doc.setFont("helvetica", "bold");
+    doc.text("SHE Officer /Rep:", leftX, y);
+    doc.setFont("helvetica", "normal");
+    doc.text(sheqNameOnly, leftX + 26, y);
+    doc.line(leftX + 25.5, y + 0.6, leftX + 86, y + 0.6);
+    doc.setFont("helvetica", "bold");
+    doc.text("Signature:", leftX + 88, y);
+    doc.line(leftX + 101.5, y + 0.6, leftX + leftW, y + 0.6);
+    drawSignatureImageInCell(doc, sheqSig, leftX + 102, y - 4.8, leftW - 102, 5.2);
 
     doc.setDrawColor(120, 120, 120);
     doc.setLineWidth(1.2);
@@ -2383,11 +2692,20 @@
     doc.line(rightX + 28, 13, rightX + rightW - 28, 13);
 
     const minRegisterRows = 32;
-    const attRows = (attendees || []).map(w => {
+    const normalizedAttendees = (attendees || []).map(w => {
       const split = splitFirstAndSurname(w.fullName);
-      return [w.workerId || "—", split.firstName, split.surname, ""];
+      const sigUrl = w.signatureDataUrl || findInductionSignature(w.workerId, w.fullName);
+      return {
+        workerId: w.workerId || "—",
+        firstName: split.firstName,
+        surname: split.surname,
+        signatureDataUrl: sigUrl
+      };
     });
+
+    const attRows = normalizedAttendees.map(w => [w.workerId, w.firstName, w.surname, ""]);
     while (attRows.length < minRegisterRows) {
+      normalizedAttendees.push({ workerId: "", firstName: "", surname: "", signatureDataUrl: "" });
       attRows.push(["", "", "", ""]);
     }
 
@@ -2396,7 +2714,7 @@
         startY: 17,
         margin: { left: rightX, right: 10 },
         tableWidth: rightW,
-        styles: { fontSize: 6.8, cellPadding: 1.1, minCellHeight: 5.2, lineColor: [40, 40, 40], lineWidth: 0.2, textColor: [0, 0, 0] },
+        styles: { fontSize: 6.8, cellPadding: 1.1, minCellHeight: 5.5, lineColor: [40, 40, 40], lineWidth: 0.2, textColor: [0, 0, 0] },
         headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold", halign: "center" },
         head: [["Indu No.", "Name", "Surname", "Signature"]],
         body: attRows,
@@ -2405,6 +2723,21 @@
           1: { cellWidth: 36 },
           2: { cellWidth: 36 },
           3: { cellWidth: 35 }
+        },
+        didDrawCell: (hookData) => {
+          if (hookData.section === "body" && hookData.column.index === 3) {
+            const personObj = normalizedAttendees[hookData.row.index];
+            if (personObj && personObj.signatureDataUrl) {
+              drawSignatureImageInCell(
+                doc,
+                personObj.signatureDataUrl,
+                hookData.cell.x,
+                hookData.cell.y,
+                hookData.cell.width,
+                hookData.cell.height
+              );
+            }
+          }
         }
       });
     }
