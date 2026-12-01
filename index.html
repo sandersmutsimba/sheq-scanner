@@ -117,7 +117,7 @@
     }
     textarea { min-height: 84px; resize: vertical; }
     #tbtScriptArea {
-      min-height: 290px;
+      min-height: 110px;
       line-height: 1.5;
       padding: 12px;
       background: #f8fafc;
@@ -445,7 +445,7 @@
 
       <div class="field-gap">
         <label for="tbtScriptArea">TBT Briefing Script</label>
-        <textarea id="tbtScriptArea" rows="12" readonly placeholder="Select a TBT topic above to view the read-only script..."></textarea>
+        <textarea id="tbtScriptArea" rows="5" readonly placeholder="Select a TBT topic above to view the read-only script..."></textarea>
       </div>
 
       <div class="field-gap">
@@ -980,6 +980,7 @@
     ensureDailyTbtRegister();
     renderTbtTable();
     refreshCounters();
+    resizeTbtScriptArea();
     document.querySelectorAll(".page-panel").forEach(panel => {
       panel.classList.toggle("active", panelId === "panel-all" || panel.id === panelId);
     });
@@ -999,6 +1000,7 @@
     renderTbtTable();
     renderDstiTable();
     refreshCounters();
+    resizeTbtScriptArea();
     updateNetBadge();
     populateNextInductionId(true);
     loadBackendData();
@@ -1017,6 +1019,7 @@
       ensureDailyTbtRegister();
       renderTbtTable();
       refreshCounters();
+      resizeTbtScriptArea();
       loadBackendData(true);
     }
   });
@@ -1233,22 +1236,62 @@
     const text = String(rawScript || "").trim();
     if (!text) return "";
 
-    const lines = text
-      .split(/\r?\n+/)
-      .map(line => line.trim())
-      .filter(Boolean);
+    let parts = [];
+    if (/\r?\n/.test(text)) {
+      parts = text
+        .split(/\r?\n+/)
+        .map(line => line.trim())
+        .filter(Boolean);
+    } else if (/(?:^|\s)\d+[.)]\s+/.test(text)) {
+      parts = text
+        .split(/(?=(?:^|\s)\d+[.)]\s+)/)
+        .map(part => part.trim())
+        .filter(Boolean);
+    } else {
+      parts = text
+        .split(/(?<=[.!?])\s+|\s*;\s*/)
+        .map(part => part.trim())
+        .filter(Boolean);
+    }
 
-    const sourceParts = lines.length > 1
-      ? lines
-      : text.split(/(?<=[.!?])\s+|\s*;\s*/).map(s => s.trim()).filter(Boolean);
-
-    return sourceParts
-      .map(part => {
+    return parts
+      .map((part, idx) => {
         const cleaned = part.replace(/^(?:[•\-*–—]|\d+[.)])\s*/, "").trim();
-        return cleaned ? `• ${cleaned}` : "";
+        return cleaned ? `${idx + 1}. ${cleaned}` : "";
       })
       .filter(Boolean)
       .join("\n\n");
+  }
+
+  function resizeTbtScriptArea() {
+    const area = document.getElementById("tbtScriptArea");
+    if (!area) return;
+
+    const text = area.value || "";
+    if (!text.trim()) {
+      area.rows = 4;
+      area.style.minHeight = "96px";
+      area.style.height = "96px";
+      return;
+    }
+
+    const usableWidth = Math.max(240, (area.clientWidth || 600) - 28);
+    const approxCharsPerLine = Math.max(28, Math.floor(usableWidth / 7.8));
+    let totalVisualLines = 0;
+
+    text.split("\n").forEach(line => {
+      if (!line.length) {
+        totalVisualLines += 1;
+      } else {
+        totalVisualLines += Math.max(1, Math.ceil(line.length / approxCharsPerLine));
+      }
+    });
+
+    const dynamicRows = Math.max(4, totalVisualLines + 1);
+    const dynamicPx = Math.max(96, Math.round(dynamicRows * 22 + 24));
+    area.rows = dynamicRows;
+    area.style.minHeight = `${dynamicPx}px`;
+    area.style.height = `${dynamicPx}px`;
   }
 
   function onSelectTbtTopic() {
@@ -1256,6 +1299,7 @@
     const area = document.getElementById("tbtScriptArea");
     const raw = (idx !== "" && tbtList[idx]) ? (tbtList[idx].script || "") : "";
     area.value = formatTbtAsPoints(raw);
+    resizeTbtScriptArea();
   }
 
   function unlockInduction() {
