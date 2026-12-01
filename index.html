@@ -23,7 +23,7 @@
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 14px 16px 48px; }
-    .container { max-width: 1120px; margin: 0 auto; }
+    .container { max-width: 1160px; margin: 0 auto; }
 
     .top-nav {
       display: flex;
@@ -184,6 +184,22 @@
       touch-action: none;
       display: block;
     }
+    .photo-box {
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      background: #f8fafc;
+      padding: 10px;
+    }
+    .photo-preview-thumb {
+      width: 110px;
+      height: 110px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      display: block;
+      margin-top: 8px;
+    }
     .qr-card {
       margin-top: 12px;
       padding: 14px;
@@ -192,15 +208,37 @@
       background: #f8fafc;
       text-align: center;
     }
+    .qr-card-media {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      margin: 10px 0;
+    }
     .qr-img {
-      width: 210px;
-      height: 210px;
+      width: 190px;
+      height: 190px;
       border: 1px solid var(--border);
       background: #ffffff;
       padding: 8px;
       border-radius: 8px;
       display: block;
-      margin: 0 auto;
+    }
+    .profile-photo-lg {
+      width: 150px;
+      height: 150px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      border-radius: 10px;
+      display: block;
+    }
+    .inductee-meta {
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 8px;
     }
 
     .dsti-table input, .dsti-table select {
@@ -300,9 +338,23 @@
           </div>
         </div>
 
-        <div class="field-gap">
-          <label for="indNotes">Induction Notes</label>
-          <input type="text" id="indNotes" placeholder="Optional induction notes" />
+        <div class="grid-2 field-gap">
+          <div class="photo-box">
+            <label for="indPhotoInput">Worker Photo (Camera or Upload)</label>
+            <input type="file" id="indPhotoInput" accept="image/*" capture="environment" onchange="handleIndPhotoChange(event)" />
+            <div style="display:flex; align-items:center; gap:10px; margin-top:8px;">
+              <img id="indPhotoPreview" class="photo-preview-thumb hidden" alt="Selected Worker Photo Preview" />
+              <div>
+                <div id="indPhotoStatus" style="font-size:0.78rem; color:var(--muted);">No photo selected yet.</div>
+                <button type="button" class="btn btn-light btn-sm" style="margin-top:6px;" onclick="clearIndPhoto()">Remove Photo</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label for="indNotes">Induction Notes</label>
+            <textarea id="indNotes" rows="4" placeholder="Optional induction notes"></textarea>
+          </div>
         </div>
 
         <div class="field-gap">
@@ -316,16 +368,29 @@
           </div>
           <div id="indSyncStatus" class="scan-toast hidden"></div>
         </div>
+      </div>
 
-        <div id="qrResultCard" class="qr-card hidden">
-          <div id="qrResultTitle" style="font-weight:700; margin-bottom:4px;"></div>
-          <div id="qrResultPayload" style="font-size:0.8rem; color:var(--muted); margin-bottom:10px; word-break:break-word;"></div>
+      <div id="qrResultCard" class="qr-card hidden">
+        <div id="qrResultTitle" style="font-weight:700; font-size:1rem; margin-bottom:4px;"></div>
+        <div id="qrResultMeta" class="inductee-meta"></div>
+        <div class="qr-card-media">
+          <img id="qrProfilePhotoPreview" class="profile-photo-lg hidden" alt="Inductee Photo" />
           <img id="qrImagePreview" class="qr-img" alt="Worker QR Code" />
-          <div style="margin-top:10px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px;">
-            <button type="button" class="btn" onclick="copyQrPayloadText()">Copy QR Payload</button>
-            <a id="qrDownloadBtn" class="btn btn-light" download="worker-qr.png">Download QR PNG</a>
-          </div>
-          <div id="qrActionStatus" style="font-size:0.8rem; color:var(--green-dark); font-weight:600; margin-top:8px;"></div>
+        </div>
+        <div id="qrResultPayload" style="font-size:0.8rem; color:var(--muted); margin-bottom:10px; word-break:break-word;"></div>
+        <div style="margin-top:10px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px;">
+          <button type="button" class="btn" onclick="copyQrPayloadText()">Copy QR Payload</button>
+          <a id="qrDownloadBtn" class="btn btn-light" download="worker-qr.png">Download QR PNG</a>
+          <button type="button" class="btn btn-light" onclick="closeQrCard()">Close Preview</button>
+        </div>
+        <div id="qrActionStatus" style="font-size:0.8rem; color:var(--green-dark); font-weight:600; margin-top:8px;"></div>
+      </div>
+
+      <div class="field-gap" style="margin-top:14px;">
+        <label for="indSearchInput">Find Inductee (Search by Name, Ind No., ID/Passport, Company, Role, or Induction Date)</label>
+        <div class="pin-row">
+          <input type="text" id="indSearchInput" oninput="renderInductionTable()" placeholder="e.g. Sanders, Ind No. 001, 2026-12-01, Quantity Surveyor..." />
+          <button type="button" class="btn btn-light" onclick="clearInductionSearch()">Clear</button>
         </div>
       </div>
 
@@ -337,12 +402,15 @@
               <th>Name</th>
               <th>ID / Passport</th>
               <th>Company</th>
+              <th>Trade / Role</th>
+              <th>Induction Date</th>
               <th>Medical Restriction</th>
+              <th>Photo</th>
               <th>QR</th>
             </tr>
           </thead>
           <tbody id="inductionTableBody">
-            <tr><td colspan="6" style="color:var(--muted);">No inductions recorded yet.</td></tr>
+            <tr><td colspan="9" style="color:var(--muted);">No inductions recorded yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -620,6 +688,7 @@
   let pendingDsti = JSON.parse(safeGet("ms_dsti_pending", "[]"));
   let scannedCodesRegistry = JSON.parse(safeGet("ms_scanned_codes_registry", "{}"));
 
+  let currentPhotoDataUrl = "";
   let html5QrCode = null;
   let isCameraStarting = false;
   let isProcessingFrame = false;
@@ -631,6 +700,73 @@
   let isSyncingTbt = false;
   let isSyncingDsti = false;
   let liveSyncTimer = null;
+
+  function compressPhotoFile(file, maxDim = 320, quality = 0.65) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width || maxDim;
+          let h = img.height || maxDim;
+          if (w > h && w > maxDim) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else if (h >= w && h > maxDim) {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, w);
+          canvas.height = Math.max(1, h);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        };
+        img.onerror = () => reject(new Error("Could not decode photo image"));
+        img.src = ev.target.result;
+      };
+      reader.onerror = () => reject(new Error("Could not read photo file"));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleIndPhotoChange(event) {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    const statusEl = document.getElementById("indPhotoStatus");
+    const previewEl = document.getElementById("indPhotoPreview");
+    if (!file) return;
+
+    try {
+      const compressed = await compressPhotoFile(file, 320, 0.65);
+      currentPhotoDataUrl = compressed;
+      if (previewEl) {
+        previewEl.src = compressed;
+        previewEl.classList.remove("hidden");
+      }
+      if (statusEl) statusEl.textContent = `Photo ready (${file.name})`;
+    } catch (err) {
+      currentPhotoDataUrl = "";
+      if (previewEl) {
+        previewEl.src = "";
+        previewEl.classList.add("hidden");
+      }
+      if (statusEl) statusEl.textContent = "Failed to process photo — try another image.";
+    }
+  }
+
+  function clearIndPhoto() {
+    currentPhotoDataUrl = "";
+    const inputEl = document.getElementById("indPhotoInput");
+    const previewEl = document.getElementById("indPhotoPreview");
+    const statusEl = document.getElementById("indPhotoStatus");
+    if (inputEl) inputEl.value = "";
+    if (previewEl) {
+      previewEl.src = "";
+      previewEl.classList.add("hidden");
+    }
+    if (statusEl) statusEl.textContent = "No photo selected yet.";
+  }
 
   function normalizeCodeKey(str) {
     return String(str || "").trim().toUpperCase();
@@ -713,22 +849,64 @@
     return `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=${encodeURIComponent(String(payload || ""))}`;
   }
 
-  function showQrCard(rec) {
-    const payload = rec.qrPayload || `${rec.inductionId || rec.workerId}|${rec.fullName}|${rec.idPassportNo || ""}|${rec.subcontractor || ""}|${rec.trade || ""}`;
+  function formatDisplayDate(val) {
+    if (!val) return "";
+    const s = String(val).trim();
+    const isoMatch = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (isoMatch) return isoMatch[1];
+    const d = new Date(s);
+    if (!isNaN(d)) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+    return s;
+  }
+
+  function showQrCard(rec, focusPhoto = false) {
+    const idVal = rec.inductionId || rec.workerId || "";
+    const payload = rec.qrPayload || `${idVal}|${rec.fullName}|${rec.idPassportNo || ""}|${rec.subcontractor || ""}|${rec.trade || ""}`;
     const qrUrl = rec.qrImageUrl || buildQrImageUrl(payload);
+    const photoUrl = rec.photoDataUrl || rec.photoUrl || "";
     activeQrPayloadText = payload;
 
     const img = document.getElementById("qrImagePreview");
     const dl = document.getElementById("qrDownloadBtn");
-    const safePrefix = String(rec.inductionId || rec.workerId || "ID").replace(/[^a-zA-Z0-9]+/g, "_");
+    const photoImg = document.getElementById("qrProfilePhotoPreview");
+    const metaEl = document.getElementById("qrResultMeta");
+    const safePrefix = String(idVal || "ID").replace(/[^a-zA-Z0-9]+/g, "_");
 
     img.src = qrUrl;
     dl.href = qrUrl;
     dl.download = `${safePrefix}_${String(rec.fullName || "Worker").replace(/\s+/g, "_")}_QR.png`;
-    document.getElementById("qrResultTitle").textContent = `${rec.fullName} (${rec.inductionId || rec.workerId})`;
+
+    if (photoUrl) {
+      photoImg.src = photoUrl;
+      photoImg.classList.remove("hidden");
+    } else {
+      photoImg.src = "";
+      photoImg.classList.add("hidden");
+    }
+
+    document.getElementById("qrResultTitle").textContent = `${rec.fullName} (${idVal})`;
+    if (metaEl) {
+      metaEl.innerHTML =
+        `<strong>Induction Date:</strong> ${escapeHtml(formatDisplayDate(rec.inductionDate) || "—")} &nbsp;|&nbsp; ` +
+        `<strong>ID / Passport:</strong> ${escapeHtml(rec.idPassportNo || "—")}<br>` +
+        `<strong>Company:</strong> ${escapeHtml(rec.subcontractor || "—")} &nbsp;|&nbsp; ` +
+        `<strong>Trade / Role:</strong> ${escapeHtml(rec.trade || "—")} &nbsp;|&nbsp; ` +
+        `<strong>Restriction:</strong> ${escapeHtml(rec.medicalRestrictions || "None")}`;
+    }
     document.getElementById("qrResultPayload").textContent = payload;
-    document.getElementById("qrActionStatus").textContent = "";
+    document.getElementById("qrActionStatus").textContent = focusPhoto && !photoUrl
+      ? "No photo was saved for this inductee."
+      : "";
     document.getElementById("qrResultCard").classList.remove("hidden");
+  }
+
+  function closeQrCard() {
+    document.getElementById("qrResultCard").classList.add("hidden");
   }
 
   async function copyQrPayloadText() {
@@ -910,13 +1088,23 @@
   function applyServerInductions(serverInductions, nextIdFromServer) {
     if (!Array.isArray(serverInductions)) return;
 
+    const existingPhotoMap = new Map();
+    inductionHistory.forEach(r => {
+      const key = normalizeCodeKey(r.inductionId || r.workerId);
+      const photo = r.photoDataUrl || r.photoUrl || "";
+      if (key && photo) existingPhotoMap.set(key, photo);
+    });
+
     const serverNormalized = serverInductions.map(r => {
       const idVal = formatIndNo(parseIndNumber(r.inductionId || r.workerId) || 1);
+      const key = normalizeCodeKey(idVal);
       const payload = r.qrPayload || `${idVal}|${r.fullName || ""}|${r.idPassportNo || ""}|${r.subcontractor || ""}|${r.trade || ""}`;
+      const photoDataUrl = r.photoDataUrl || r.photoUrl || existingPhotoMap.get(key) || "";
       return {
         ...r,
         inductionId: idVal,
         workerId: idVal,
+        photoDataUrl,
         qrPayload: payload,
         qrImageUrl: r.qrImageUrl || buildQrImageUrl(payload)
       };
@@ -1126,7 +1314,7 @@
     const qrImageUrl = buildQrImageUrl(qrPayload);
 
     const rec = {
-      inductionDate: document.getElementById("indDate").value,
+      inductionDate: document.getElementById("indDate").value || getLocalDateStr(),
       site: document.getElementById("indSite").value.trim(),
       inductionId,
       workerId: inductionId,
@@ -1138,6 +1326,7 @@
       ppeMedicalCleared: document.getElementById("indPpeFit").value,
       medicalRestrictions: document.getElementById("indMedical").value.trim() || "None",
       status: "Active",
+      photoDataUrl: currentPhotoDataUrl,
       qrPayload,
       qrImageUrl,
       signatureDataUrl: sigHasStrokes ? sigCanvas.toDataURL("image/png") : "",
@@ -1152,13 +1341,14 @@
 
     renderInductionTable();
     refreshCounters();
-    showQrCard(rec);
+    showQrCard(rec, false);
 
     document.getElementById("indFullName").value = "";
     document.getElementById("indIdOrPassport").value = "";
     document.getElementById("indTrade").value = "";
     document.getElementById("indMedical").value = "";
     document.getElementById("indNotes").value = "";
+    clearIndPhoto();
     clearIndSig();
     populateNextInductionId(true);
 
@@ -1170,30 +1360,66 @@
     }
   }
 
-  function inspectInductionQr(index) {
-    const rec = inductionHistory[index];
+  function inspectInductionRecord(idKey, focusPhoto = false) {
+    const rec = inductionHistory.find(r => normalizeCodeKey(r.inductionId || r.workerId) === normalizeCodeKey(idKey));
     if (!rec) return;
-    document.getElementById("inductionFormArea").classList.remove("hidden");
-    showQrCard(rec);
+    showQrCard(rec, focusPhoto);
     document.getElementById("qrResultCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function clearInductionSearch() {
+    const input = document.getElementById("indSearchInput");
+    if (input) input.value = "";
+    renderInductionTable();
   }
 
   function renderInductionTable() {
     const tbody = document.getElementById("inductionTableBody");
-    if (!inductionHistory.length) {
-      tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No inductions recorded yet.</td></tr>';
+    const searchInput = document.getElementById("indSearchInput");
+    const q = searchInput ? searchInput.value.trim().toLowerCase() : "";
+
+    const filtered = inductionHistory.filter(r => {
+      if (!q) return true;
+      const haystack = [
+        r.inductionId || r.workerId || "",
+        r.fullName || "",
+        r.idPassportNo || "",
+        r.subcontractor || "",
+        r.trade || "",
+        formatDisplayDate(r.inductionDate) || "",
+        r.medicalRestrictions || ""
+      ].join(" ").toLowerCase();
+      return haystack.includes(q);
+    });
+
+    if (!filtered.length) {
+      const msg = q ? `No inductees match "${escapeHtml(q)}".` : "No inductions recorded yet.";
+      tbody.innerHTML = `<tr><td colspan="9" style="color:var(--muted);">${msg}</td></tr>`;
       return;
     }
-    tbody.innerHTML = inductionHistory.map((r, idx) => `
-      <tr>
-        <td>${escapeHtml(r.inductionId || r.workerId)}</td>
-        <td>${escapeHtml(r.fullName)}</td>
-        <td>${escapeHtml(r.idPassportNo || "")}</td>
-        <td>${escapeHtml(r.subcontractor || "")}</td>
-        <td>${escapeHtml(r.medicalRestrictions)}</td>
-        <td><button type="button" class="btn btn-light" onclick="inspectInductionQr(${idx})">View QR</button></td>
-      </tr>
-    `).join("");
+
+    tbody.innerHTML = filtered.map(r => {
+      const idVal = r.inductionId || r.workerId || "";
+      const hasPhoto = Boolean(r.photoDataUrl || r.photoUrl);
+      const safeIdArg = escapeHtml(idVal).replace(/'/g, "&#39;");
+      return `
+        <tr>
+          <td>${escapeHtml(idVal)}</td>
+          <td>${escapeHtml(r.fullName)}</td>
+          <td>${escapeHtml(r.idPassportNo || "")}</td>
+          <td>${escapeHtml(r.subcontractor || "")}</td>
+          <td>${escapeHtml(r.trade || "")}</td>
+          <td>${escapeHtml(formatDisplayDate(r.inductionDate) || "")}</td>
+          <td>${escapeHtml(r.medicalRestrictions || "None")}</td>
+          <td>
+            ${hasPhoto
+              ? `<button type="button" class="btn btn-light btn-sm" onclick="inspectInductionRecord('${safeIdArg}', true)">View Photo</button>`
+              : `<span style="font-size:0.78rem; color:var(--muted);">No Photo</span>`}
+          </td>
+          <td><button type="button" class="btn btn-light btn-sm" onclick="inspectInductionRecord('${safeIdArg}', false)">View QR</button></td>
+        </tr>
+      `;
+    }).join("");
   }
 
   async function syncInductions(silent = false) {
