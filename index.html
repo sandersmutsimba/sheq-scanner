@@ -83,6 +83,19 @@
       font-weight: 700;
       color: var(--green-dark);
     }
+    .sub-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 18px 0 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--green-dark);
+    }
     .count-pill {
       background: var(--green-soft);
       color: var(--green-dark);
@@ -98,6 +111,14 @@
     @media (min-width: 820px) { .grid-3 { grid-template-columns: repeat(3, 1fr); } }
 
     label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+    .heading-label {
+      display: inline-block;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--green-dark);
+      padding: 8px 0 2px;
+      letter-spacing: 0.02em;
+    }
     input, select, textarea {
       width: 100%;
       padding: 9px 11px;
@@ -246,9 +267,16 @@
       padding: 6px 8px;
       font-size: 0.84rem;
     }
-    .dsti-table select { width: 86px; }
+    .dsti-table select { width: 92px; }
     .dsti-table input.time-col { width: 95px; }
 
+    .archive-box {
+      margin-top: 16px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+    }
     .scanner-box { width: 100%; max-width: 420px; margin: 10px auto; min-height: 220px; }
     .hidden { display: none !important; }
   </style>
@@ -507,13 +535,18 @@
           <input type="text" id="dstiArea" placeholder="e.g. Section / Block / Work Area" />
         </div>
         <div>
-          <label for="dstiRef">CHECKLIST:</label>
-          <input type="text" id="dstiRef" placeholder="e.g. DSTI Checklist Ref" />
+          <span class="heading-label">CHECKLIST:</span>
         </div>
         <div>
           <label for="dstiDate">DATE:</label>
           <input type="date" id="dstiDate" />
         </div>
+      </div>
+
+      <div class="field-gap">
+        <label for="dstiCompany">COMPANY / SUBCONTRACTOR (FOR REGISTER &amp; FILTERING):</label>
+        <input type="text" id="dstiCompany" list="dstiCompanySuggestions" placeholder="e.g. Simbaredu Construction or Chikara Civil Construction" />
+        <datalist id="dstiCompanySuggestions"></datalist>
       </div>
 
       <div class="field-gap">
@@ -600,9 +633,60 @@
 
       <div class="btn-bar">
         <button type="button" class="btn" onclick="submitDstiRecord()">Save &amp; Sync DSTI</button>
-        <button type="button" class="btn btn-light" onclick="exportDstiSamplePdf()">Export DSTI Report PDF</button>
+        <button type="button" class="btn btn-light" onclick="exportDstiSamplePdf()">Export Current DSTI PDF</button>
         <button type="button" class="btn btn-light" onclick="syncQueuedDsti()">Sync Queued DSTIs (<span id="dstiQueueBadge">0</span>)</button>
         <button type="button" class="btn btn-light" onclick="newDstiSession()">New DSTI</button>
+      </div>
+
+      <!-- ==================== TODAY'S DSTIs PREVIEW (CLEARS EACH NEW MORNING) ==================== -->
+      <div class="sub-header">
+        <div>
+          <span>Today's DSTIs Preview</span>
+          <span class="count-pill" id="todayDstiCountPill">0 Today</span>
+        </div>
+        <span style="font-size:0.78rem; font-weight:600; color:var(--muted);" id="todayDstiDateLabel"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Company</th>
+              <th>Department</th>
+              <th>Area</th>
+              <th>Supervisor</th>
+              <th>Crew</th>
+              <th>PDF</th>
+            </tr>
+          </thead>
+          <tbody id="todayDstiPreviewBody">
+            <tr><td colspan="7" style="color:var(--muted);">No DSTIs recorded for today yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ==================== EXPORT DSTI REPORT BY ANY DATE & ANY COMPANY FROM GOOGLE SHEETS ==================== -->
+      <div class="archive-box">
+        <div style="font-weight:700; font-size:0.95rem; color:var(--green-dark); margin-bottom:8px;">
+          Export DSTI Report From Google Sheets (Any Day &amp; Any Company)
+        </div>
+        <div class="grid-2 field-gap">
+          <div>
+            <label for="exportDstiDate">Select Date</label>
+            <input type="date" id="exportDstiDate" />
+          </div>
+          <div>
+            <label for="exportDstiCompany">Select Company / Subcontractor</label>
+            <select id="exportDstiCompany">
+              <option value="ALL">All Companies</option>
+            </select>
+          </div>
+        </div>
+        <div class="btn-bar" style="margin-bottom:0;">
+          <button type="button" class="btn" onclick="exportDstiFromSheets()">Export Filtered DSTI PDF</button>
+          <button type="button" class="btn btn-light" onclick="refreshCompanyList()">Refresh Companies From Sheets</button>
+        </div>
+        <div id="dstiExportStatus" style="font-size:0.8rem; color:var(--muted); margin-top:8px;"></div>
       </div>
     </div>
   </section>
@@ -685,7 +769,11 @@
   let tbtAttendance = JSON.parse(safeGet("ms_tbt_att", "[]"));
   let pendingAttendance = JSON.parse(safeGet("ms_att_pending", "[]"));
   let dstiAttendance = JSON.parse(safeGet("ms_dsti_att", "[]"));
+  let dstiLastCrew = JSON.parse(safeGet("ms_dsti_last_crew", "[]"));
   let pendingDsti = JSON.parse(safeGet("ms_dsti_pending", "[]"));
+  let dstiDailyPreviewDate = safeGet("ms_dsti_preview_date", getLocalDateStr());
+  let dstiDailyPreviewList = JSON.parse(safeGet("ms_dsti_preview_list", "[]"));
+  let knownCompanies = JSON.parse(safeGet("ms_known_companies", "[]"));
   let scannedCodesRegistry = JSON.parse(safeGet("ms_scanned_codes_registry", "{}"));
 
   let currentPhotoDataUrl = "";
@@ -700,6 +788,86 @@
   let isSyncingTbt = false;
   let isSyncingDsti = false;
   let liveSyncTimer = null;
+
+  function ensureDailyDstiPreview() {
+    const today = getLocalDateStr();
+    if (dstiDailyPreviewDate !== today) {
+      dstiDailyPreviewDate = today;
+      dstiDailyPreviewList = [];
+      safeSet("ms_dsti_preview_date", today);
+      safeSet("ms_dsti_preview_list", "[]");
+    } else if (!safeGet("ms_dsti_preview_date", "")) {
+      safeSet("ms_dsti_preview_date", today);
+    }
+  }
+
+  function renderTodayDstiPreview() {
+    ensureDailyDstiPreview();
+    const tbody = document.getElementById("todayDstiPreviewBody");
+    const pill = document.getElementById("todayDstiCountPill");
+    const dateLbl = document.getElementById("todayDstiDateLabel");
+    if (pill) pill.textContent = `${dstiDailyPreviewList.length} Today`;
+    if (dateLbl) dateLbl.textContent = `Date: ${dstiDailyPreviewDate} (resets each morning)`;
+    if (!tbody) return;
+
+    if (!dstiDailyPreviewList.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">No DSTIs recorded for today yet.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = dstiDailyPreviewList.map((item, idx) => `
+      <tr>
+        <td>${escapeHtml(item.time || "")}</td>
+        <td>${escapeHtml(item.company || item.department || "")}</td>
+        <td>${escapeHtml(item.department || "")}</td>
+        <td>${escapeHtml(item.area || "")}</td>
+        <td>${escapeHtml(item.foremanName || "")}</td>
+        <td>${escapeHtml(String((item.crew && item.crew.length) || item.attendeeCount || 0))}</td>
+        <td><button type="button" class="btn btn-light btn-sm" onclick="exportPreviewDstiPdf(${idx})">PDF</button></td>
+      </tr>
+    `).join("");
+  }
+
+  function refreshCompanyOptions() {
+    const compSet = new Set(knownCompanies || []);
+    inductionHistory.forEach(r => {
+      if (r.subcontractor) compSet.add(String(r.subcontractor).trim());
+    });
+    dstiDailyPreviewList.forEach(d => {
+      if (d.company) compSet.add(String(d.company).trim());
+      if (d.department) compSet.add(String(d.department).trim());
+    });
+    const sorted = Array.from(compSet).filter(Boolean).sort((a, b) => a.localeCompare(b));
+
+    const selectEl = document.getElementById("exportDstiCompany");
+    if (selectEl) {
+      const prevVal = selectEl.value || "ALL";
+      selectEl.innerHTML = '<option value="ALL">All Companies</option>' +
+        sorted.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      if (Array.from(selectEl.options).some(o => o.value === prevVal)) {
+        selectEl.value = prevVal;
+      }
+    }
+
+    const dlEl = document.getElementById("dstiCompanySuggestions");
+    if (dlEl) {
+      dlEl.innerHTML = sorted.map(c => `<option value="${escapeHtml(c)}"></option>`).join("");
+    }
+  }
+
+  async function refreshCompanyList() {
+    refreshCompanyOptions();
+    if (!hasValidScriptUrl() || !navigator.onLine) return;
+    try {
+      const res = await fetch(`${SCRIPT_URL}?t=${Date.now()}`, { cache: "no-store" });
+      const data = await res.json();
+      if (data && data.ok && Array.isArray(data.companies)) {
+        knownCompanies = data.companies;
+        safeSet("ms_known_companies", JSON.stringify(knownCompanies));
+        refreshCompanyOptions();
+      }
+    } catch (e) {}
+  }
 
   function compressPhotoFile(file, maxDim = 320, quality = 0.65) {
     return new Promise((resolve, reject) => {
@@ -978,7 +1146,9 @@
   function switchPage(panelId, btnEl) {
     stopCamera();
     ensureDailyTbtRegister();
+    ensureDailyDstiPreview();
     renderTbtTable();
+    renderTodayDstiPreview();
     refreshCounters();
     resizeTbtScriptArea();
     document.querySelectorAll(".page-panel").forEach(panel => {
@@ -991,14 +1161,18 @@
 
   window.addEventListener("DOMContentLoaded", () => {
     ensureDailyTbtRegister();
+    ensureDailyDstiPreview();
     const todayIso = getLocalDateStr();
     document.getElementById("indDate").value = todayIso;
     document.getElementById("dstiDate").value = todayIso;
+    document.getElementById("exportDstiDate").value = todayIso;
     buildDstiChecklist();
     setupSignaturePad();
     renderInductionTable();
     renderTbtTable();
     renderDstiTable();
+    renderTodayDstiPreview();
+    refreshCompanyOptions();
     refreshCounters();
     resizeTbtScriptArea();
     updateNetBadge();
@@ -1007,6 +1181,8 @@
 
     if (!liveSyncTimer) {
       liveSyncTimer = setInterval(() => {
+        ensureDailyDstiPreview();
+        renderTodayDstiPreview();
         if (!document.hidden && navigator.onLine && hasValidScriptUrl()) {
           loadBackendData(true);
         }
@@ -1017,7 +1193,9 @@
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       ensureDailyTbtRegister();
+      ensureDailyDstiPreview();
       renderTbtTable();
+      renderTodayDstiPreview();
       refreshCounters();
       resizeTbtScriptArea();
       loadBackendData(true);
@@ -1039,12 +1217,14 @@
 
   function refreshCounters() {
     ensureDailyTbtRegister();
+    ensureDailyDstiPreview();
     document.getElementById("indCountPill").textContent = `${inductionHistory.length} Inducted`;
     document.getElementById("indPendingCount").textContent = pendingInductions.length;
     document.getElementById("tbtScannedPill").textContent = `${tbtAttendance.length} Scanned`;
     document.getElementById("tbtSyncCount").textContent = tbtAttendance.length + pendingAttendance.length;
     document.getElementById("dstiAttendeesPill").textContent = `${dstiAttendance.length} Attendees`;
     document.getElementById("dstiQueueBadge").textContent = pendingDsti.length;
+    document.getElementById("todayDstiCountPill").textContent = `${dstiDailyPreviewList.length} Today`;
   }
 
   function parseIndNumber(idStr) {
@@ -1169,6 +1349,7 @@
     }
 
     renderInductionTable();
+    refreshCompanyOptions();
     populateNextInductionId(true);
     refreshCounters();
   }
@@ -1206,6 +1387,12 @@
       if (Array.isArray(data.scripts) && data.scripts.length) {
         safeSet("ms_cached_tbts", JSON.stringify(data.scripts));
         populateTbts(data.scripts);
+      }
+
+      if (Array.isArray(data.companies)) {
+        knownCompanies = data.companies;
+        safeSet("ms_known_companies", JSON.stringify(knownCompanies));
+        refreshCompanyOptions();
       }
 
       if (Array.isArray(data.inductions)) {
@@ -1406,7 +1593,13 @@
     safeSet("ms_ind_pending", JSON.stringify(pendingInductions));
     safeSet("ms_ind_history", JSON.stringify(inductionHistory));
 
+    if (subcontractor && !knownCompanies.includes(subcontractor)) {
+      knownCompanies.push(subcontractor);
+      safeSet("ms_known_companies", JSON.stringify(knownCompanies));
+    }
+
     renderInductionTable();
+    refreshCompanyOptions();
     refreshCounters();
     showQrCard(rec, false);
 
@@ -1530,6 +1723,10 @@
           syncedNow++;
           if (Array.isArray(data.inductions)) latestServerInductions = data.inductions;
           if (data.nextInductionId) latestNextId = data.nextInductionId;
+          if (Array.isArray(data.companies)) {
+            knownCompanies = data.companies;
+            safeSet("ms_known_companies", JSON.stringify(knownCompanies));
+          }
         } catch (e) {
           lastSyncError = e && e.message ? e.message : String(e);
           left.push(item);
@@ -1859,6 +2056,11 @@
         safeSet("ms_att_pending", "[]");
         tbtAttendance = [];
         safeSet("ms_tbt_att", "[]");
+        if (Array.isArray(data.companies)) {
+          knownCompanies = data.companies;
+          safeSet("ms_known_companies", JSON.stringify(knownCompanies));
+          refreshCompanyOptions();
+        }
         renderTbtTable();
         refreshCounters();
         if (!silent) {
@@ -1932,6 +2134,7 @@
           <select id="dsti_std_${idx}">
             <option value="YES">YES</option>
             <option value="NO">NO</option>
+            <option value="N/A">N/A</option>
           </select>
         </td>
         <td>
@@ -1950,7 +2153,8 @@
     const timeVal = now.toTimeString().slice(0, 5);
     const dept = document.getElementById("dstiDept").value.trim();
     const area = document.getElementById("dstiArea").value.trim();
-    const checklistRef = document.getElementById("dstiRef").value.trim();
+    const company = document.getElementById("dstiCompany").value.trim();
+    const checklistRef = "DSTI-15PT";
     const foreman = document.getElementById("dstiForemanSign").value.trim();
     const sheq = document.getElementById("dstiSheqSign").value.trim();
 
@@ -1967,6 +2171,7 @@
       site: area || dept,
       department: dept,
       area,
+      company,
       checklistRef,
       checklistItems: rows.map(r => ({
         question: r.description,
@@ -1984,6 +2189,51 @@
     };
   }
 
+  function getDstiAttendeesForExport(targetDate, explicitCrew = null) {
+    if (Array.isArray(explicitCrew) && explicitCrew.length) {
+      return explicitCrew.map(w => ({
+        workerId: String(w.workerId || w.inductionId || "—").trim(),
+        fullName: String(w.fullName || "").trim()
+      }));
+    }
+
+    const deduped = [];
+    const seen = new Set();
+
+    const addCandidate = (w) => {
+      if (!w) return;
+      const workerId = String(w.workerId || w.inductionId || "").trim();
+      const fullName = String(w.fullName || "").trim();
+      if (!workerId && !fullName) return;
+      const key = normalizeCodeKey(workerId || fullName);
+      if (seen.has(key)) return;
+      seen.add(key);
+      deduped.push({
+        workerId: workerId || "—",
+        fullName
+      });
+    };
+
+    dstiAttendance.forEach(addCandidate);
+
+    if (!deduped.length) {
+      dstiLastCrew.forEach(addCandidate);
+    }
+
+    if (!deduped.length) {
+      const dateFilter = formatDisplayDate(targetDate);
+      const queuedDstiCrew = pendingAttendance.filter(rec => {
+        const isDsti = String(rec.sessionType || "").trim().toUpperCase() === "DSTI";
+        if (!isDsti) return false;
+        if (!dateFilter) return true;
+        return formatDisplayDate(rec.date) === dateFilter;
+      });
+      queuedDstiCrew.forEach(addCandidate);
+    }
+
+    return deduped;
+  }
+
   function splitFirstAndSurname(fullName) {
     const parts = String(fullName || "").trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return { firstName: "", surname: "" };
@@ -1994,14 +2244,13 @@
     };
   }
 
-  function exportDstiSamplePdf() {
+  function renderDstiPdfDocument(data, attendees, fileName) {
     if (!window.jspdf || !window.jspdf.jsPDF) {
       showScanToast("dsti", "PDF library still loading — try again in a moment.", true);
       return;
     }
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    const data = collectDstiFormData();
 
     const leftX = 10;
     const leftW = 135;
@@ -2014,51 +2263,59 @@
 
     y += 6;
     doc.setFontSize(7.5);
-    doc.rect(leftX, y, 52, 5.5);
-    doc.text(`DEPARTMENT: ${data.department}`, leftX + 1.5, y + 3.8);
-    doc.rect(leftX + 52, y, 24, 5.5);
+    doc.rect(leftX, y, 76, 5.5);
+    doc.text(`DEPARTMENT: ${data.department || ""}`, leftX + 1.5, y + 3.8);
     doc.rect(leftX + 76, y, 59, 5.5);
-    doc.text(`AREA: ${data.area}`, leftX + 77.5, y + 3.8);
+    doc.text(`AREA: ${data.area || ""}`, leftX + 77.5, y + 3.8);
 
     y += 6.5;
     doc.rect(leftX, y, 76, 5.5);
-    doc.text(`CHECKLIST: ${data.checklistRef}`, leftX + 1.5, y + 3.8);
+    doc.setFont("helvetica", "bold");
+    doc.text("CHECKLIST:", leftX + 1.5, y + 3.8);
+    doc.setFont("helvetica", "normal");
     doc.rect(leftX + 76, y, 59, 5.5);
-    doc.text(`DATE: ${data.date}`, leftX + 77.5, y + 3.8);
+    doc.text(`DATE: ${data.date || ""}`, leftX + 77.5, y + 3.8);
 
     y += 7;
+    const checklistRows = Array.isArray(data.checklistRows) && data.checklistRows.length
+      ? data.checklistRows
+      : DSTI_SAMPLE_ITEMS.map(desc => ({ description: desc, toStandard: "", correctiveMeasures: "", time: "" }));
+
     if (typeof doc.autoTable === "function") {
       doc.autoTable({
         startY: y,
         margin: { left: leftX, right: 152 },
         tableWidth: leftW,
-        styles: { fontSize: 6.5, cellPadding: 0.9, lineColor: [40, 40, 40], lineWidth: 0.2, textColor: [0, 0, 0] },
+        styles: { fontSize: 6.4, cellPadding: 0.85, lineColor: [40, 40, 40], lineWidth: 0.2, textColor: [0, 0, 0] },
         headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "bold", halign: "center" },
         head: [
           [
             { content: "DESCRIPTION", rowSpan: 2, styles: { valign: "middle" } },
-            { content: "TO STANDARD", colSpan: 2 },
+            { content: "TO STANDARD", colSpan: 3 },
             { content: "CORRECTIVE MEASURES", rowSpan: 2, styles: { valign: "middle" } },
             { content: "TIME", rowSpan: 2, styles: { valign: "middle" } }
           ],
           [
-            { content: "YES", styles: { cellWidth: 8 } },
-            { content: "NO", styles: { cellWidth: 8 } }
+            { content: "YES", styles: { cellWidth: 6.5 } },
+            { content: "NO", styles: { cellWidth: 6.5 } },
+            { content: "N/A", styles: { cellWidth: 7 } }
           ]
         ],
-        body: data.checklistRows.map(r => [
-          r.description,
+        body: checklistRows.map(r => [
+          r.description || "",
           r.toStandard === "YES" ? "X" : "",
           r.toStandard === "NO" ? "X" : "",
-          r.correctiveMeasures,
-          r.time
+          r.toStandard === "N/A" ? "X" : "",
+          r.correctiveMeasures || "",
+          r.time || ""
         ]),
         columnStyles: {
-          0: { cellWidth: 54 },
-          1: { cellWidth: 8, halign: "center" },
-          2: { cellWidth: 8, halign: "center" },
-          3: { cellWidth: 49 },
-          4: { cellWidth: 16, halign: "center" }
+          0: { cellWidth: 49 },
+          1: { cellWidth: 6.5, halign: "center" },
+          2: { cellWidth: 6.5, halign: "center" },
+          3: { cellWidth: 7, halign: "center" },
+          4: { cellWidth: 45 },
+          5: { cellWidth: 21, halign: "center" }
         }
       });
       y = doc.lastAutoTable.finalY + 2.5;
@@ -2071,9 +2328,9 @@
 
     const boxHeight = 9.5;
     [
-      { label: "TASKS:", text: data.tasks },
-      { label: "HAZARDS:", text: data.hazards },
-      { label: "PRECAUTIONS:", text: data.precautions }
+      { label: "TASKS:", text: data.tasks || "" },
+      { label: "HAZARDS:", text: data.hazards || "" },
+      { label: "PRECAUTIONS:", text: data.precautions || "" }
     ].forEach(blk => {
       doc.rect(leftX, y, leftW, boxHeight);
       doc.setFont("helvetica", "bold");
@@ -2094,19 +2351,22 @@
     y += 3;
     doc.text("task instruction:", leftX, y);
 
-    y += 4.5;
+    y += 4.8;
     doc.text("Responsible Person:", leftX, y);
-    doc.line(leftX + 36, y, leftX + 104, y);
-    doc.text("Signature:", leftX + 82, y + 3.2);
-    y += 3.2;
+    doc.line(leftX + 31, y + 0.3, leftX + 76, y + 0.3);
+    doc.text("Signature:", leftX + 79, y);
+    doc.line(leftX + 93, y + 0.3, leftX + leftW, y + 0.3);
+    y += 3.4;
     doc.text("Foreman/Supervisor", leftX, y);
-    doc.text(`Print Name: ${data.foremanName}`, leftX + 36, y);
+    doc.text(`Print Name: ${data.foremanName || ""}`, leftX + 31, y);
 
-    y += 5.5;
+    y += 5.4;
     doc.text("SHE Officer /Rep", leftX, y);
-    doc.line(leftX + 24, y + 2.5, leftX + 92, y + 2.5);
-    doc.text(`Print Name: ${data.sheqName}`, leftX + 24, y + 5.8);
-    doc.text("Signature:", leftX + 76, y + 5.8);
+    doc.line(leftX + 26, y + 0.3, leftX + 76, y + 0.3);
+    doc.text("Signature:", leftX + 79, y);
+    doc.line(leftX + 93, y + 0.3, leftX + leftW, y + 0.3);
+    y += 3.4;
+    doc.text(`Print Name: ${data.sheqName || ""}`, leftX + 26, y);
 
     doc.setDrawColor(120, 120, 120);
     doc.setLineWidth(1.2);
@@ -2118,13 +2378,14 @@
     const rightW = 131;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
-    doc.text("Attendance register", rightX + rightW / 2, 12, { align: "center" });
-    doc.line(rightX + 44, 13, rightX + rightW - 44, 13);
+    const registerHeading = data.company ? `Attendance register (${data.company})` : "Attendance register";
+    doc.text(registerHeading, rightX + rightW / 2, 12, { align: "center" });
+    doc.line(rightX + 28, 13, rightX + rightW - 28, 13);
 
     const minRegisterRows = 32;
-    const attRows = dstiAttendance.map(w => {
+    const attRows = (attendees || []).map(w => {
       const split = splitFirstAndSurname(w.fullName);
-      return [w.workerId, split.firstName, split.surname, ""];
+      return [w.workerId || "—", split.firstName, split.surname, ""];
     });
     while (attRows.length < minRegisterRows) {
       attRows.push(["", "", "", ""]);
@@ -2148,13 +2409,130 @@
       });
     }
 
-    doc.save(`DSTI_Report_${data.date || "register"}.pdf`);
+    doc.save(fileName);
+  }
+
+  function exportDstiSamplePdf() {
+    const data = collectDstiFormData();
+    const attendees = getDstiAttendeesForExport(data.date);
+    renderDstiPdfDocument(data, attendees, `DSTI_Report_${data.date || "register"}.pdf`);
+  }
+
+  function exportPreviewDstiPdf(index) {
+    ensureDailyDstiPreview();
+    const item = dstiDailyPreviewList[index];
+    if (!item) return;
+    renderDstiPdfDocument(
+      item,
+      item.crew || [],
+      `DSTI_${item.date || getLocalDateStr()}_${String(item.company || item.department || "Today").replace(/[^a-zA-Z0-9]+/g, "_")}.pdf`
+    );
+  }
+
+  function parseSummaryToChecklistRows(summaryStr) {
+    const raw = String(summaryStr || "").replace(/^\[Company:\s*[^\]]+\]\s*/i, "").trim();
+    const parts = raw ? raw.split(" | ") : [];
+    return DSTI_SAMPLE_ITEMS.map((desc, idx) => {
+      const matchPart = parts[idx] || "";
+      let toStandard = "";
+      if (/\bN\/A\b/i.test(matchPart)) toStandard = "N/A";
+      else if (/\bYES\b/i.test(matchPart)) toStandard = "YES";
+      else if (/\bNO\b/i.test(matchPart)) toStandard = "NO";
+
+      const corrMatch = matchPart.match(/\(([^)]+)\)/);
+      const timeMatch = matchPart.match(/@([0-9:]{3,5})/);
+      return {
+        description: desc,
+        toStandard,
+        correctiveMeasures: corrMatch ? corrMatch[1] : "",
+        time: timeMatch ? timeMatch[1] : ""
+      };
+    });
+  }
+
+  async function exportDstiFromSheets() {
+    const statusEl = document.getElementById("dstiExportStatus");
+    const targetDate = document.getElementById("exportDstiDate").value || getLocalDateStr();
+    const companyVal = document.getElementById("exportDstiCompany").value || "ALL";
+
+    if (statusEl) statusEl.textContent = `Fetching DSTI records for ${targetDate} (${companyVal}) from Google Sheets...`;
+
+    if (hasValidScriptUrl() && navigator.onLine) {
+      try {
+        const url = `${SCRIPT_URL}?action=dsti_export&date=${encodeURIComponent(targetDate)}&company=${encodeURIComponent(companyVal)}&t=${Date.now()}`;
+        const res = await fetch(url, { cache: "no-store" });
+        const data = await res.json();
+        if (data && data.ok) {
+          if (Array.isArray(data.companies)) {
+            knownCompanies = data.companies;
+            safeSet("ms_known_companies", JSON.stringify(knownCompanies));
+            refreshCompanyOptions();
+          }
+
+          const sheetDstis = Array.isArray(data.dstis) ? data.dstis : [];
+          const sheetAttendees = Array.isArray(data.attendees) ? data.attendees : [];
+
+          if (sheetDstis.length) {
+            sheetDstis.forEach((d, i) => {
+              const docPayload = {
+                date: d.date || targetDate,
+                time: d.time || "",
+                site: d.site || "",
+                department: d.department || "",
+                area: d.area || "",
+                company: companyVal !== "ALL" ? companyVal : (d.company || d.department || ""),
+                checklistRows: parseSummaryToChecklistRows(d.checklistSummary || ""),
+                tasks: d.tasks || "",
+                hazards: d.hazards || "",
+                precautions: d.precautions || "",
+                foremanName: d.foremanSignoff || "",
+                sheqName: d.sheqSignoff || "",
+                attendeeCount: sheetAttendees.length || d.attendeeCount || 0
+              };
+              const safeComp = String(docPayload.company || "All").replace(/[^a-zA-Z0-9]+/g, "_");
+              const suffix = sheetDstis.length > 1 ? `_${i + 1}` : "";
+              renderDstiPdfDocument(docPayload, sheetAttendees, `DSTI_Sheet_${targetDate}_${safeComp}${suffix}.pdf`);
+            });
+            if (statusEl) {
+              statusEl.textContent = `Exported ${sheetDstis.length} DSTI PDF report(s) from Google Sheets for ${targetDate} (${companyVal}).`;
+            }
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+
+    const compLower = companyVal.trim().toLowerCase();
+    const localMatches = dstiDailyPreviewList.filter(item => {
+      const sameDate = formatDisplayDate(item.date) === targetDate;
+      const itemComp = String(item.company || item.department || "").trim().toLowerCase();
+      const sameComp = !compLower || compLower === "all" || itemComp === compLower || itemComp.includes(compLower);
+      return sameDate && sameComp;
+    });
+
+    if (localMatches.length) {
+      localMatches.forEach((item, i) => {
+        const crewFiltered = (!compLower || compLower === "all")
+          ? (item.crew || [])
+          : (item.crew || []).filter(w => String(w.subcontractor || "").toLowerCase().includes(compLower));
+        renderDstiPdfDocument(
+          { ...item, company: companyVal !== "ALL" ? companyVal : (item.company || item.department || "") },
+          crewFiltered,
+          `DSTI_${targetDate}_${String(companyVal).replace(/[^a-zA-Z0-9]+/g, "_")}_${i + 1}.pdf`
+        );
+      });
+      if (statusEl) {
+        statusEl.textContent = `Exported ${localMatches.length} matching DSTI PDF(s) from local records for ${targetDate} (${companyVal}).`;
+      }
+    } else if (statusEl) {
+      statusEl.textContent = `No DSTI records found for ${targetDate} (${companyVal}).`;
+    }
   }
 
   function newDstiSession() {
     document.getElementById("dstiDept").value = "";
     document.getElementById("dstiArea").value = "";
-    document.getElementById("dstiRef").value = "";
+    document.getElementById("dstiCompany").value = "";
     document.getElementById("dstiDate").value = getLocalDateStr();
     document.getElementById("dstiTasks").value = "";
     document.getElementById("dstiHazards").value = "";
@@ -2178,9 +2556,34 @@
   }
 
   async function submitDstiRecord() {
+    ensureDailyDstiPreview();
     const record = collectDstiFormData();
+    const crewSnapshot = dstiAttendance.map(w => ({ ...w }));
 
-    const crewRows = dstiAttendance.map(w => ({
+    if (!record.company && crewSnapshot.length && crewSnapshot[0].subcontractor) {
+      record.company = crewSnapshot[0].subcontractor;
+    }
+
+    if (crewSnapshot.length) {
+      dstiLastCrew = crewSnapshot;
+      safeSet("ms_dsti_last_crew", JSON.stringify(dstiLastCrew));
+    }
+
+    dstiDailyPreviewList.push({
+      ...record,
+      crew: crewSnapshot
+    });
+    safeSet("ms_dsti_preview_date", getLocalDateStr());
+    safeSet("ms_dsti_preview_list", JSON.stringify(dstiDailyPreviewList));
+    renderTodayDstiPreview();
+
+    if (record.company && !knownCompanies.includes(record.company)) {
+      knownCompanies.push(record.company);
+      safeSet("ms_known_companies", JSON.stringify(knownCompanies));
+      refreshCompanyOptions();
+    }
+
+    const crewRows = crewSnapshot.map(w => ({
       timestamp: w.timestamp,
       date: record.date,
       site: record.site,
@@ -2209,7 +2612,7 @@
       await syncQueuedDsti(false);
       if (pendingAttendance.length) await syncTbtAttendance(true);
     } else {
-      showScanToast("dsti", "Saved DSTI offline — will sync automatically when online.", true);
+      showScanToast("dsti", "Saved DSTI offline & added to Today's DSTIs Preview — will sync when online.", true);
     }
   }
 
@@ -2235,6 +2638,11 @@
           const data = await postToScript({ action: "dsti", dsti: rec });
           if (data && data.ok) {
             syncedCount++;
+            if (Array.isArray(data.companies)) {
+              knownCompanies = data.companies;
+              safeSet("ms_known_companies", JSON.stringify(knownCompanies));
+              refreshCompanyOptions();
+            }
           } else {
             left.push(rec);
           }
